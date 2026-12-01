@@ -11,8 +11,11 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
+
+from hrm_agent.system_opt import detect_system_profile
 
 
 def build_calibration_dataset(
@@ -117,6 +120,40 @@ def merge_peft_adapter(base_model_path: str, adapter_path: str, merged_output_pa
     tokenizer.save_pretrained(merged_output_path)
     print(f"[HRM Export] Merged model saved to {merged_output_path}")
     return merged_output_path
+
+
+def convert_lora_to_gguf(
+    adapter_path: str,
+    base_model_id: str,
+    output_gguf_path: str,
+    outtype: str = "f16",
+) -> str:
+    """Convert a PEFT LoRA adapter directory to a GGUF LoRA file using llama.cpp's converter."""
+    profile = detect_system_profile()
+    script = profile.convert_lora_script
+    if not script or not os.path.exists(script):
+        raise FileNotFoundError("convert_lora_to_gguf.py not found in .tools/llama.cpp")
+
+    out_path = Path(output_gguf_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+
+    cmd = [
+        sys.executable,
+        script,
+        "--outfile",
+        str(out_path),
+        "--outtype",
+        outtype,
+        "--base-model-id",
+        base_model_id,
+        str(adapter_path),
+    ]
+    print(f"[HRM Export] Converting LoRA adapter to GGUF: {' '.join(cmd)}")
+    res = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+    if res.returncode != 0:
+        raise RuntimeError(f"convert_lora_to_gguf failed ({res.returncode}):\n{res.stderr}\n{res.stdout}")
+    print(f"[HRM Export] GGUF LoRA saved to {out_path} ({out_path.stat().st_size / (1024 * 1024):.2f} MB)")
+    return str(out_path)
 
 
 def quantize_model(

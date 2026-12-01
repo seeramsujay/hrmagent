@@ -1,0 +1,485 @@
+{
+  "total_tasks": 10,
+  "runs": {
+    "baseline_0.5b": {
+      "label": "Baseline 0.5B (Zero-Shot)",
+      "total_tasks": 10,
+      "passed_tasks": 0,
+      "pass_rate_pct": 0.0,
+      "total_wall_clock_ms": 29145.71,
+      "avg_tokens_per_sec": 76.23,
+      "results": [
+        {
+          "task_id": "ATB-01-LOG-METRICS",
+          "category": "log_diagnostics",
+          "passed": false,
+          "exit_code": 2,
+          "iterations_used": 1,
+          "wall_clock_ms": 2424.97,
+          "avg_tokens_per_sec": 74.02,
+          "total_tokens": 637,
+          "error": "summary.json was not generated.\nstdout=\nstderr=python3: can't open file '/tmp/atb_atb-01-log-metrics_9wxrbcdz/solution.py': [Errno 2] No such file or directory\n"
+        },
+        {
+          "task_id": "ATB-02-BINARY-SEARCH-PATCH",
+          "category": "code_patching",
+          "passed": false,
+          "exit_code": 1,
+          "iterations_used": 1,
+          "wall_clock_ms": 1740.08,
+          "avg_tokens_per_sec": 78.95,
+          "total_tokens": 407,
+          "error": "Test command failed with exit code 1: Traceback (most recent call last):\n  File \"/tmp/atb_atb-02-binary-search-patch_ngkfx997/test_search.py\", line 5, in <module>\n    assert binary_search([1, 3, 5, 7, 9], 7) == 3, 'odd len'\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: odd len\n\nstdout=\nstderr=Traceback (most recent call last):\n  File \"/tmp/atb_atb-02-binary-search-patch_ngkfx997/test_search.py\", line 5, in <module>\n    assert binary_search([1, 3, 5, 7, 9], 7) == 3, 'odd len'\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: odd len\n"
+        },
+        {
+          "task_id": "ATB-03-CPP-INT64-OVERFLOW",
+          "category": "build_compilation",
+          "passed": false,
+          "exit_code": 0,
+          "iterations_used": 1,
+          "wall_clock_ms": 2164.9,
+          "avg_tokens_per_sec": 71.85,
+          "total_tokens": 324,
+          "error": "Wrong computation result: -243309312\nstdout=-243309312\n\nstderr="
+        },
+        {
+          "task_id": "ATB-04-RECURSIVE-YAML-REFACTOR",
+          "category": "bash_scripting",
+          "passed": false,
+          "exit_code": 0,
+          "iterations_used": 1,
+          "wall_clock_ms": 3615.89,
+          "avg_tokens_per_sec": 79.87,
+          "total_tokens": 452,
+          "error": "Remaining 'legacy_endpoint' in configs/db.yaml\nstdout=\nstderr="
+        },
+        {
+          "task_id": "ATB-05-UNITTEST-DIAGNOSTIC-REPAIR",
+          "category": "test_repair",
+          "passed": false,
+          "exit_code": 1,
+          "iterations_used": 1,
+          "wall_clock_ms": 1945.39,
+          "avg_tokens_per_sec": 80.01,
+          "total_tokens": 339,
+          "error": "Test suite did not exit cleanly: E..\n======================================================================\nERROR: test_avg_empty (test_analytics.TestAnalytics.test_avg_empty)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/atb_atb-05-unittest-diagnostic-repair_wemt0dle/test_analytics.py\", line 8, in test_avg_empty\n    self.assertEqual(calculate_average([]), 0.0)\n                     ~~~~~~~~~~~~~~~~~^^^^\n  File \"/tmp/atb_atb-05-unittest-diagnostic-repair_wemt0dle/analytics.py\", line 2, in calculate_average\n    return sum(values) / len(values)\n           ~~~~~~~~~~~~^~~~~~~~~~~~~\nZeroDivisionError: division by zero\n\n----------------------------------------------------------------------\nRan 3 tests in 0.000s\n\nFAILED (errors=1)\n\nstdout=\nstderr=E..\n======================================================================\nERROR: test_avg_empty (test_analytics.TestAnalytics.test_avg_empty)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/atb_atb-05-unittest-diagnostic-repair_wemt0dle/test_analytics.py\", line 8, in test_avg_empty\n    self.assertEqual(calculate_average([]), 0"
+        },
+        {
+          "task_id": "ATB-06-JSONL-CSV-ETL",
+          "category": "log_diagnostics",
+          "passed": false,
+          "exit_code": 2,
+          "iterations_used": 1,
+          "wall_clock_ms": 5198.1,
+          "avg_tokens_per_sec": 74.23,
+          "total_tokens": 548,
+          "error": "report.csv not created.\nstdout=\nstderr=python3: can't open file '/tmp/atb_atb-06-jsonl-csv-etl_lgy82lpn/etl.py': [Errno 2] No such file or directory\n"
+        },
+        {
+          "task_id": "ATB-07-CLI-CALC-BUGFIX",
+          "category": "code_patching",
+          "passed": false,
+          "exit_code": 1,
+          "iterations_used": 1,
+          "wall_clock_ms": 2416.36,
+          "avg_tokens_per_sec": 75.51,
+          "total_tokens": 434,
+          "error": "test_calc.py failed (1): Traceback (most recent call last):\n  File \"/tmp/atb_atb-07-cli-calc-bugfix_nj93p0s6/test_calc.py\", line 6, in <module>\n    assert run('mul', 6, 7) == '42'\n           ^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n \nstdout=\nstderr=Traceback (most recent call last):\n  File \"/tmp/atb_atb-07-cli-calc-bugfix_nj93p0s6/test_calc.py\", line 6, in <module>\n    assert run('mul', 6, 7) == '42'\n           ^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+        },
+        {
+          "task_id": "ATB-08-SERVICE-LOG-FILTER",
+          "category": "log_diagnostics",
+          "passed": false,
+          "exit_code": 2,
+          "iterations_used": 1,
+          "wall_clock_ms": 2919.61,
+          "avg_tokens_per_sec": 75.56,
+          "total_tokens": 466,
+          "error": "errors_by_service.json not created.\nstdout=\nstderr=python3: can't open file '/tmp/atb_atb-08-service-log-filter_osop2hec/filter_errors.py': [Errno 2] No such file or directory\n"
+        },
+        {
+          "task_id": "ATB-09-MULTIFILE-SYMBOL-RENAME",
+          "category": "test_repair",
+          "passed": false,
+          "exit_code": 1,
+          "iterations_used": 1,
+          "wall_clock_ms": 1753.91,
+          "avg_tokens_per_sec": 74.06,
+          "total_tokens": 330,
+          "error": "test_billing.py failed (1): E\n======================================================================\nERROR: test_billing (unittest.loader._FailedTest.test_billing)\n----------------------------------------------------------------------\nImportError: Failed to import test module: test_billing\nTraceback (most recent call last):\n  File \"/snap/antigravity-cli/25/usr/lib/python3.14/unittest/loader.py\", line 137, in loadTestsFromName\n    module = __import__(module_name)\n  File \"/tmp/atb_atb-09-multifile-symbol-rename_c_388ehe/test_billing.py\", line 2, in <module>\n    from tax import calculate_tax\nImportError: cannot import name 'calculate_tax' from 'tax' (/tmp/atb_atb-09-multifile-symbol-rename_c_388ehe/tax.py)\n\n\n----------------------------------------------------------------------\nRan 1 test in 0.000s\n\nFAILED (errors=1)\n \nstdout=\nstderr=E\n======================================================================\nERROR: test_billing (unittest.loader._FailedTest.test_billing)\n----------------------------------------------------------------------\nImportError: Failed to import test module: test_billing\nTraceback (most recent call last):\n  File \"/snap/antigravity-cli/25/usr/lib/python3.14/unittest/loader.py\", line 137, in loadTestsFromNam"
+        },
+        {
+          "task_id": "ATB-10-SALES-CSV-AGG",
+          "category": "log_diagnostics",
+          "passed": false,
+          "exit_code": 2,
+          "iterations_used": 1,
+          "wall_clock_ms": 4966.5,
+          "avg_tokens_per_sec": 78.29,
+          "total_tokens": 510,
+          "error": "sales_summary.json not created.\nstdout=\nstderr=python3: can't open file '/tmp/atb_atb-10-sales-csv-agg_1c7ixpat/agg.py': [Errno 2] No such file or directory\n"
+        }
+      ]
+    },
+    "finetuned_0.5b": {
+      "label": "Fine-Tuned 0.5B (LoRA)",
+      "total_tasks": 10,
+      "passed_tasks": 3,
+      "pass_rate_pct": 30.0,
+      "total_wall_clock_ms": 84950.82,
+      "avg_tokens_per_sec": 67.45,
+      "results": [
+        {
+          "task_id": "ATB-01-LOG-METRICS",
+          "category": "log_diagnostics",
+          "passed": false,
+          "exit_code": 2,
+          "iterations_used": 2,
+          "wall_clock_ms": 18333.02,
+          "avg_tokens_per_sec": 65.19,
+          "total_tokens": 2040,
+          "error": "summary.json was not generated.\nstdout=\nstderr=python3: can't open file '/tmp/atb_atb-01-log-metrics_w3o_bwx_/solution.py': [Errno 2] No such file or directory\n"
+        },
+        {
+          "task_id": "ATB-02-BINARY-SEARCH-PATCH",
+          "category": "code_patching",
+          "passed": false,
+          "exit_code": 1,
+          "iterations_used": 2,
+          "wall_clock_ms": 5432.48,
+          "avg_tokens_per_sec": 66.2,
+          "total_tokens": 1494,
+          "error": "Test command failed with exit code 1: Traceback (most recent call last):\n  File \"/tmp/atb_atb-02-binary-search-patch_0g0yhtb1/test_search.py\", line 5, in <module>\n    assert binary_search([1, 3, 5, 7, 9], 7) == 3, 'odd len'\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: odd len\n\nstdout=\nstderr=Traceback (most recent call last):\n  File \"/tmp/atb_atb-02-binary-search-patch_0g0yhtb1/test_search.py\", line 5, in <module>\n    assert binary_search([1, 3, 5, 7, 9], 7) == 3, 'odd len'\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: odd len\n"
+        },
+        {
+          "task_id": "ATB-03-CPP-INT64-OVERFLOW",
+          "category": "build_compilation",
+          "passed": false,
+          "exit_code": 0,
+          "iterations_used": 2,
+          "wall_clock_ms": 5438.81,
+          "avg_tokens_per_sec": 64.12,
+          "total_tokens": 1919,
+          "error": "Wrong computation result: -243309312\nstdout=-243309312\n\nstderr="
+        },
+        {
+          "task_id": "ATB-04-RECURSIVE-YAML-REFACTOR",
+          "category": "bash_scripting",
+          "passed": true,
+          "exit_code": 0,
+          "iterations_used": 1,
+          "wall_clock_ms": 1137.21,
+          "avg_tokens_per_sec": 71.2,
+          "total_tokens": 245,
+          "error": null
+        },
+        {
+          "task_id": "ATB-05-UNITTEST-DIAGNOSTIC-REPAIR",
+          "category": "test_repair",
+          "passed": true,
+          "exit_code": 0,
+          "iterations_used": 1,
+          "wall_clock_ms": 1202.3,
+          "avg_tokens_per_sec": 71.09,
+          "total_tokens": 275,
+          "error": null
+        },
+        {
+          "task_id": "ATB-06-JSONL-CSV-ETL",
+          "category": "log_diagnostics",
+          "passed": false,
+          "exit_code": 2,
+          "iterations_used": 2,
+          "wall_clock_ms": 15381.81,
+          "avg_tokens_per_sec": 68.69,
+          "total_tokens": 1333,
+          "error": "report.csv not created.\nstdout=\nstderr=python3: can't open file '/tmp/atb_atb-06-jsonl-csv-etl_6ym5ycc6/etl.py': [Errno 2] No such file or directory\n"
+        },
+        {
+          "task_id": "ATB-07-CLI-CALC-BUGFIX",
+          "category": "code_patching",
+          "passed": true,
+          "exit_code": 0,
+          "iterations_used": 2,
+          "wall_clock_ms": 4751.61,
+          "avg_tokens_per_sec": 68.68,
+          "total_tokens": 952,
+          "error": null
+        },
+        {
+          "task_id": "ATB-08-SERVICE-LOG-FILTER",
+          "category": "log_diagnostics",
+          "passed": false,
+          "exit_code": 2,
+          "iterations_used": 2,
+          "wall_clock_ms": 15253.74,
+          "avg_tokens_per_sec": 67.11,
+          "total_tokens": 1506,
+          "error": "errors_by_service.json not created.\nstdout=\nstderr=python3: can't open file '/tmp/atb_atb-08-service-log-filter_1qkd3hua/filter_errors.py': [Errno 2] No such file or directory\n"
+        },
+        {
+          "task_id": "ATB-09-MULTIFILE-SYMBOL-RENAME",
+          "category": "test_repair",
+          "passed": false,
+          "exit_code": 1,
+          "iterations_used": 2,
+          "wall_clock_ms": 4615.74,
+          "avg_tokens_per_sec": 63.31,
+          "total_tokens": 2291,
+          "error": "test_billing.py failed (1): E\n======================================================================\nERROR: test_billing (unittest.loader._FailedTest.test_billing)\n----------------------------------------------------------------------\nImportError: Failed to import test module: test_billing\nTraceback (most recent call last):\n  File \"/snap/antigravity-cli/25/usr/lib/python3.14/unittest/loader.py\", line 137, in loadTestsFromName\n    module = __import__(module_name)\n  File \"/tmp/atb_atb-09-multifile-symbol-rename__mu5qjzg/test_billing.py\", line 3, in <module>\n    from billing import invoice_total\n  File \"/tmp/atb_atb-09-multifile-symbol-rename__mu5qjzg/billing.py\", line 1, in <module>\n    from tax import calculate_tax\nImportError: cannot import name 'calculate_tax' from 'tax' (/tmp/atb_atb-09-multifile-symbol-rename__mu5qjzg/tax.py)\n\n\n----------------------------------------------------------------------\nRan 1 test in 0.000s\n\nFAILED (errors=1)\n \nstdout=\nstderr=E\n======================================================================\nERROR: test_billing (unittest.loader._FailedTest.test_billing)\n----------------------------------------------------------------------\nImportError: Failed to import test module: test_billing\nTraceback (most recent call last):\n  File \"/snap/antigravity-cli/25/usr/lib/python3.14/unittest/loader.py\", line 137, in loadTestsFromNam"
+        },
+        {
+          "task_id": "ATB-10-SALES-CSV-AGG",
+          "category": "log_diagnostics",
+          "passed": false,
+          "exit_code": 2,
+          "iterations_used": 2,
+          "wall_clock_ms": 13404.1,
+          "avg_tokens_per_sec": 68.86,
+          "total_tokens": 1124,
+          "error": "sales_summary.json not created.\nstdout=\nstderr=python3: can't open file '/tmp/atb_atb-10-sales-csv-agg_yjk4e62z/agg.py': [Errno 2] No such file or directory\n"
+        }
+      ]
+    },
+    "hrm_base_1.5b": {
+      "label": "HRM-4M Base 1.5B",
+      "total_tasks": 10,
+      "passed_tasks": 0,
+      "pass_rate_pct": 0.0,
+      "total_wall_clock_ms": 304874.02,
+      "avg_tokens_per_sec": 32.09,
+      "results": [
+        {
+          "task_id": "ATB-01-LOG-METRICS",
+          "category": "log_diagnostics",
+          "passed": false,
+          "exit_code": 2,
+          "iterations_used": 3,
+          "wall_clock_ms": 39807.27,
+          "avg_tokens_per_sec": 33.0,
+          "total_tokens": 2248,
+          "error": "summary.json was not generated.\nstdout=\nstderr=python3: can't open file '/tmp/atb_atb-01-log-metrics_ryff45mi/solution.py': [Errno 2] No such file or directory\n"
+        },
+        {
+          "task_id": "ATB-02-BINARY-SEARCH-PATCH",
+          "category": "code_patching",
+          "passed": false,
+          "exit_code": 1,
+          "iterations_used": 3,
+          "wall_clock_ms": 39007.68,
+          "avg_tokens_per_sec": 32.26,
+          "total_tokens": 2449,
+          "error": "Test command failed with exit code 1: Traceback (most recent call last):\n  File \"/tmp/atb_atb-02-binary-search-patch_geew1zxi/test_search.py\", line 5, in <module>\n    assert binary_search([1, 3, 5, 7, 9], 7) == 3, 'odd len'\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: odd len\n\nstdout=\nstderr=Traceback (most recent call last):\n  File \"/tmp/atb_atb-02-binary-search-patch_geew1zxi/test_search.py\", line 5, in <module>\n    assert binary_search([1, 3, 5, 7, 9], 7) == 3, 'odd len'\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: odd len\n"
+        },
+        {
+          "task_id": "ATB-03-CPP-INT64-OVERFLOW",
+          "category": "build_compilation",
+          "passed": false,
+          "exit_code": 0,
+          "iterations_used": 3,
+          "wall_clock_ms": 39462.56,
+          "avg_tokens_per_sec": 30.4,
+          "total_tokens": 2910,
+          "error": "Wrong computation result: -243309312\nstdout=-243309312\n\nstderr="
+        },
+        {
+          "task_id": "ATB-04-RECURSIVE-YAML-REFACTOR",
+          "category": "bash_scripting",
+          "passed": false,
+          "exit_code": 0,
+          "iterations_used": 3,
+          "wall_clock_ms": 24688.18,
+          "avg_tokens_per_sec": 33.87,
+          "total_tokens": 1176,
+          "error": "Remaining 'legacy_endpoint' in configs/db.yaml\nstdout=\nstderr="
+        },
+        {
+          "task_id": "ATB-05-UNITTEST-DIAGNOSTIC-REPAIR",
+          "category": "test_repair",
+          "passed": false,
+          "exit_code": 1,
+          "iterations_used": 3,
+          "wall_clock_ms": 16943.07,
+          "avg_tokens_per_sec": 31.65,
+          "total_tokens": 2820,
+          "error": "Test suite did not exit cleanly: E..\n======================================================================\nERROR: test_avg_empty (test_analytics.TestAnalytics.test_avg_empty)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/atb_atb-05-unittest-diagnostic-repair_l0kafper/test_analytics.py\", line 8, in test_avg_empty\n    self.assertEqual(calculate_average([]), 0.0)\n                     ~~~~~~~~~~~~~~~~~^^^^\n  File \"/tmp/atb_atb-05-unittest-diagnostic-repair_l0kafper/analytics.py\", line 2, in calculate_average\n    return sum(values) / len(values)\n           ~~~~~~~~~~~~^~~~~~~~~~~~~\nZeroDivisionError: division by zero\n\n----------------------------------------------------------------------\nRan 3 tests in 0.000s\n\nFAILED (errors=1)\n\nstdout=\nstderr=E..\n======================================================================\nERROR: test_avg_empty (test_analytics.TestAnalytics.test_avg_empty)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/atb_atb-05-unittest-diagnostic-repair_l0kafper/test_analytics.py\", line 8, in test_avg_empty\n    self.assertEqual(calculate_average([]), 0"
+        },
+        {
+          "task_id": "ATB-06-JSONL-CSV-ETL",
+          "category": "log_diagnostics",
+          "passed": false,
+          "exit_code": 2,
+          "iterations_used": 3,
+          "wall_clock_ms": 29055.72,
+          "avg_tokens_per_sec": 34.06,
+          "total_tokens": 1334,
+          "error": "report.csv not created.\nstdout=\nstderr=python3: can't open file '/tmp/atb_atb-06-jsonl-csv-etl_6hjkfbv6/etl.py': [Errno 2] No such file or directory\n"
+        },
+        {
+          "task_id": "ATB-07-CLI-CALC-BUGFIX",
+          "category": "code_patching",
+          "passed": false,
+          "exit_code": 1,
+          "iterations_used": 3,
+          "wall_clock_ms": 28262.14,
+          "avg_tokens_per_sec": 33.48,
+          "total_tokens": 1662,
+          "error": "test_calc.py failed (1): Traceback (most recent call last):\n  File \"/tmp/atb_atb-07-cli-calc-bugfix__8_yih4h/test_calc.py\", line 6, in <module>\n    assert run('mul', 6, 7) == '42'\n           ^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n \nstdout=\nstderr=Traceback (most recent call last):\n  File \"/tmp/atb_atb-07-cli-calc-bugfix__8_yih4h/test_calc.py\", line 6, in <module>\n    assert run('mul', 6, 7) == '42'\n           ^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+        },
+        {
+          "task_id": "ATB-08-SERVICE-LOG-FILTER",
+          "category": "log_diagnostics",
+          "passed": false,
+          "exit_code": 2,
+          "iterations_used": 3,
+          "wall_clock_ms": 32572.66,
+          "avg_tokens_per_sec": 26.08,
+          "total_tokens": 1338,
+          "error": "errors_by_service.json not created.\nstdout=\nstderr=python3: can't open file '/tmp/atb_atb-08-service-log-filter_njjfb601/filter_errors.py': [Errno 2] No such file or directory\n"
+        },
+        {
+          "task_id": "ATB-09-MULTIFILE-SYMBOL-RENAME",
+          "category": "test_repair",
+          "passed": false,
+          "exit_code": 1,
+          "iterations_used": 3,
+          "wall_clock_ms": 21410.3,
+          "avg_tokens_per_sec": 31.83,
+          "total_tokens": 2827,
+          "error": "test_billing.py failed (1): E\n======================================================================\nERROR: test_billing (unittest.loader._FailedTest.test_billing)\n----------------------------------------------------------------------\nImportError: Failed to import test module: test_billing\nTraceback (most recent call last):\n  File \"/snap/antigravity-cli/25/usr/lib/python3.14/unittest/loader.py\", line 137, in loadTestsFromName\n    module = __import__(module_name)\n  File \"/tmp/atb_atb-09-multifile-symbol-rename_ov8zeqbs/test_billing.py\", line 2, in <module>\n    from tax import calculate_tax\nImportError: cannot import name 'calculate_tax' from 'tax' (/tmp/atb_atb-09-multifile-symbol-rename_ov8zeqbs/tax.py)\n\n\n----------------------------------------------------------------------\nRan 1 test in 0.000s\n\nFAILED (errors=1)\n \nstdout=\nstderr=E\n======================================================================\nERROR: test_billing (unittest.loader._FailedTest.test_billing)\n----------------------------------------------------------------------\nImportError: Failed to import test module: test_billing\nTraceback (most recent call last):\n  File \"/snap/antigravity-cli/25/usr/lib/python3.14/unittest/loader.py\", line 137, in loadTestsFromNam"
+        },
+        {
+          "task_id": "ATB-10-SALES-CSV-AGG",
+          "category": "log_diagnostics",
+          "passed": false,
+          "exit_code": 2,
+          "iterations_used": 3,
+          "wall_clock_ms": 33664.44,
+          "avg_tokens_per_sec": 34.25,
+          "total_tokens": 1425,
+          "error": "sales_summary.json not created.\nstdout=\nstderr=python3: can't open file '/tmp/atb_atb-10-sales-csv-agg_icw1yjab/agg.py': [Errno 2] No such file or directory\n"
+        }
+      ]
+    },
+    "hrm_finetuned_1.5b": {
+      "label": "HRM-4M Fine-Tuned 1.5B (LoRA + Trained Latent)",
+      "total_tasks": 10,
+      "passed_tasks": 5,
+      "pass_rate_pct": 50.0,
+      "total_wall_clock_ms": 139933.79,
+      "avg_tokens_per_sec": 31.21,
+      "results": [
+        {
+          "task_id": "ATB-01-LOG-METRICS",
+          "category": "log_diagnostics",
+          "passed": false,
+          "exit_code": 2,
+          "iterations_used": 3,
+          "wall_clock_ms": 52798.73,
+          "avg_tokens_per_sec": 30.97,
+          "total_tokens": 2545,
+          "error": "summary.json was not generated.\nstdout=\nstderr=python3: can't open file '/tmp/atb_atb-01-log-metrics_p1rzptb1/solution.py': [Errno 2] No such file or directory\n"
+        },
+        {
+          "task_id": "ATB-02-BINARY-SEARCH-PATCH",
+          "category": "code_patching",
+          "passed": true,
+          "exit_code": 0,
+          "iterations_used": 1,
+          "wall_clock_ms": 6245.65,
+          "avg_tokens_per_sec": 31.7,
+          "total_tokens": 526,
+          "error": null
+        },
+        {
+          "task_id": "ATB-03-CPP-INT64-OVERFLOW",
+          "category": "build_compilation",
+          "passed": true,
+          "exit_code": 0,
+          "iterations_used": 1,
+          "wall_clock_ms": 4098.56,
+          "avg_tokens_per_sec": 31.96,
+          "total_tokens": 375,
+          "error": null
+        },
+        {
+          "task_id": "ATB-04-RECURSIVE-YAML-REFACTOR",
+          "category": "bash_scripting",
+          "passed": true,
+          "exit_code": 0,
+          "iterations_used": 1,
+          "wall_clock_ms": 2328.5,
+          "avg_tokens_per_sec": 31.58,
+          "total_tokens": 287,
+          "error": null
+        },
+        {
+          "task_id": "ATB-05-UNITTEST-DIAGNOSTIC-REPAIR",
+          "category": "test_repair",
+          "passed": true,
+          "exit_code": 0,
+          "iterations_used": 1,
+          "wall_clock_ms": 2933.44,
+          "avg_tokens_per_sec": 31.4,
+          "total_tokens": 335,
+          "error": null
+        },
+        {
+          "task_id": "ATB-06-JSONL-CSV-ETL",
+          "category": "log_diagnostics",
+          "passed": false,
+          "exit_code": 2,
+          "iterations_used": 3,
+          "wall_clock_ms": 27768.81,
+          "avg_tokens_per_sec": 31.47,
+          "total_tokens": 1260,
+          "error": "report.csv not created.\nstdout=\nstderr=python3: can't open file '/tmp/atb_atb-06-jsonl-csv-etl_3mejmf74/etl.py': [Errno 2] No such file or directory\n"
+        },
+        {
+          "task_id": "ATB-07-CLI-CALC-BUGFIX",
+          "category": "code_patching",
+          "passed": true,
+          "exit_code": 0,
+          "iterations_used": 1,
+          "wall_clock_ms": 5222.97,
+          "avg_tokens_per_sec": 31.22,
+          "total_tokens": 502,
+          "error": null
+        },
+        {
+          "task_id": "ATB-08-SERVICE-LOG-FILTER",
+          "category": "log_diagnostics",
+          "passed": false,
+          "exit_code": 2,
+          "iterations_used": 3,
+          "wall_clock_ms": 6922.32,
+          "avg_tokens_per_sec": 31.28,
+          "total_tokens": 769,
+          "error": "errors_by_service.json not created.\nstdout=\nstderr=python3: can't open file '/tmp/atb_atb-08-service-log-filter_bslg8e7_/filter_errors.py': [Errno 2] No such file or directory\n"
+        },
+        {
+          "task_id": "ATB-09-MULTIFILE-SYMBOL-RENAME",
+          "category": "test_repair",
+          "passed": false,
+          "exit_code": 1,
+          "iterations_used": 3,
+          "wall_clock_ms": 23643.07,
+          "avg_tokens_per_sec": 28.5,
+          "total_tokens": 5280,
+          "error": "test_billing.py failed (1): E\n======================================================================\nERROR: test_billing (unittest.loader._FailedTest.test_billing)\n----------------------------------------------------------------------\nImportError: Failed to import test module: test_billing\nTraceback (most recent call last):\n  File \"/snap/antigravity-cli/25/usr/lib/python3.14/unittest/loader.py\", line 137, in loadTestsFromName\n    module = __import__(module_name)\n  File \"/tmp/atb_atb-09-multifile-symbol-rename_31q6sydh/test_billing.py\", line 3, in <module>\n    from billing import invoice_total\n  File \"/tmp/atb_atb-09-multifile-symbol-rename_31q6sydh/billing.py\", line 1, in <module>\n    from tax import compute_tax\nImportError: cannot import name 'compute_tax' from 'tax' (/tmp/atb_atb-09-multifile-symbol-rename_31q6sydh/tax.py)\n\n\n----------------------------------------------------------------------\nRan 1 test in 0.000s\n\nFAILED (errors=1)\n \nstdout=\nstderr=E\n======================================================================\nERROR: test_billing (unittest.loader._FailedTest.test_billing)\n----------------------------------------------------------------------\nImportError: Failed to import test module: test_billing\nTraceback (most recent call last):\n  File \"/snap/antigravity-cli/25/usr/lib/python3.14/unittest/loader.py\", line 137, in loadTestsFromNam"
+        },
+        {
+          "task_id": "ATB-10-SALES-CSV-AGG",
+          "category": "log_diagnostics",
+          "passed": false,
+          "exit_code": 2,
+          "iterations_used": 3,
+          "wall_clock_ms": 7971.74,
+          "avg_tokens_per_sec": 31.99,
+          "total_tokens": 528,
+          "error": "sales_summary.json not created.\nstdout=\nstderr=python3: can't open file '/tmp/atb_atb-10-sales-csv-agg_puljujt4/agg.py': [Errno 2] No such file or directory\n"
+        }
+      ]
+    }
+  }
+}

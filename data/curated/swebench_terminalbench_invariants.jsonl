@@ -1,0 +1,44 @@
+{"input_text": "Parse nginx access log and summarize status codes into JSON", "target_invariant": "Parse fields and aggregate counts into schema JSON", "paradigm": "terminal_diagnostics"}
+{"input_text": "Filter WARN lines in metrics.log and count per module", "target_invariant": "Filter severity tokens and aggregate Counter dictionary", "paradigm": "terminal_diagnostics"}
+{"input_text": "Deduplicate records.jsonl by user_id and export sorted CSV", "target_invariant": "Validate JSON rows, keep latest by ID, sort and emit CSV", "paradigm": "terminal_diagnostics"}
+{"input_text": "Aggregate sales revenue per category from orders.csv", "target_invariant": "Parse CSV rows with DictReader and compute grouped totals", "paradigm": "terminal_diagnostics"}
+{"input_text": "Count worker CRASH occurrences from workers.log", "target_invariant": "Scan log lines for failure markers and output JSON report", "paradigm": "terminal_diagnostics"}
+{"input_text": "Compute histogram of HTTP latencies from service logs", "target_invariant": "Parse numeric latency fields and compute summary metrics", "paradigm": "terminal_diagnostics"}
+{"input_text": "Extract failed job IDs from CI output log", "target_invariant": "Match error lines and emit structured summary JSON", "paradigm": "terminal_diagnostics"}
+{"input_text": "Summarize disk usage rows from tabular CLI output", "target_invariant": "Parse columns cleanly and sort descending by size", "paradigm": "terminal_diagnostics"}
+{"input_text": "passing None raises TypeError not iterable in normalize_tags", "target_invariant": "Add explicit None/empty guard before iteration", "paradigm": "code_repair"}
+{"input_text": "mutable default list leaks state across Widget instances", "target_invariant": "Default argument to None and allocate fresh list inside __init__", "paradigm": "code_repair"}
+{"input_text": "dictionary changed size during iteration in prune_expired", "target_invariant": "Snapshot keys to delete before mutating dictionary", "paradigm": "code_repair"}
+{"input_text": "strip_prefix uses lstrip and deletes unintended characters", "target_invariant": "Check startswith(prefix) and slice exact prefix length", "paradigm": "code_repair"}
+{"input_text": "truthy check treats timeout=0 as unset default", "target_invariant": "Compare explicitly against None rather than boolean truthiness", "paradigm": "code_repair"}
+{"input_text": "flatten recurses into string objects splitting characters", "target_invariant": "Exclude str and bytes from recursive container flattening", "paradigm": "code_repair"}
+{"input_text": "binary search off-by-one IndexError on empty or boundary array", "target_invariant": "Clamp high=len(arr)-1 and loop while low <= high", "paradigm": "code_repair"}
+{"input_text": "pagination skips first item due to 0-based page offset", "target_invariant": "Compute start index with (page - 1) * size clamped >= 0", "paradigm": "code_repair"}
+{"input_text": "fix 32-bit signed integer overflow in C++ factorial summation", "target_invariant": "Promote accumulator and loop variables to int64_t and compile -std=c++20", "paradigm": "build_refactor"}
+{"input_text": "replace deprecated endpoint key across nested YAML configs", "target_invariant": "Recursively rewrite YAML key/value across config directory", "paradigm": "build_refactor"}
+{"input_text": "rename function old_hash to secure_hash across three Python files", "target_invariant": "Update definition, imports, call sites, and unit tests consistently", "paradigm": "build_refactor"}
+{"input_text": "fix 32-bit int overflow in mul_mod C++ helper", "target_invariant": "Use int64_t operands and return type to avoid intermediate overflow", "paradigm": "build_refactor"}
+{"input_text": "migrate OLD_CACHE_HOST across dev and prod env files", "target_invariant": "Apply targeted key migration across environment manifests", "paradigm": "build_refactor"}
+{"input_text": "rename LegacyClient class across package modules and tests", "target_invariant": "Update class symbol across implementation and test suite", "paradigm": "build_refactor"}
+{"input_text": "upgrade C++ build target to C++20 and eliminate signed overflow", "target_invariant": "Use cstdint fixed-width 64-bit types and verify -O3 compilation", "paradigm": "build_refactor"}
+{"input_text": "refactor deprecated config keys in nested directories", "target_invariant": "Traverse config tree and apply consistent key replacement", "paradigm": "build_refactor"}
+{"input_text": "Alice and Bob remove stones from piles with Nim XOR rules", "target_invariant": "Sprague-Grundy XOR sum P-position invariant", "paradigm": "game_theory"}
+{"input_text": "Subtraction game with moves 1, 2, or K stones", "target_invariant": "Modulo k+1 periodic Grundy cycle", "paradigm": "game_theory"}
+{"input_text": "Deleting proper divisors game on integer N", "target_invariant": "Odd/even and power-of-two exponent parity invariant", "paradigm": "game_theory"}
+{"input_text": "Multi-pile Nim game determining first or second player win", "target_invariant": "Compute bitwise XOR across all pile sizes", "paradigm": "game_theory"}
+{"input_text": "Maximize points deleting adjacent values a_k - 1 and a_k + 1", "target_invariant": "1D DP over frequency array dp[i]=max(dp[i-1], dp[i-2]+i*cnt[i])", "paradigm": "dynamic_programming"}
+{"input_text": "Count ways to climb stairs or partition subsequence", "target_invariant": "Optimal substructure DP transition over prefix states", "paradigm": "dynamic_programming"}
+{"input_text": "Longest increasing subsequence maximum weight", "target_invariant": "DP state transition tracking optimal prefix score", "paradigm": "dynamic_programming"}
+{"input_text": "Minimum cost path in grid via dynamic programming", "target_invariant": "Tabulate minimal cumulative cost over row/col states", "paradigm": "dynamic_programming"}
+{"input_text": "Weighted directed graph shortest path from source 1 to N", "target_invariant": "Dijkstra priority queue expanding minimum tentative distance", "paradigm": "shortest_path"}
+{"input_text": "Minimum latency routing across weighted network edges", "target_invariant": "Relax edges with min-heap respecting triangle inequality", "paradigm": "shortest_path"}
+{"input_text": "Shortest weighted path with non-negative road costs", "target_invariant": "Priority queue shortest-path invariant", "paradigm": "shortest_path"}
+{"input_text": "Find shortest distance in weighted graph using Dijkstra", "target_invariant": "Greedy min-distance extraction from heap", "paradigm": "shortest_path"}
+{"input_text": "Check if integers are T-primes with exactly 3 divisors", "target_invariant": "Sieve primes up to sqrt(max) and check square of prime", "paradigm": "math_number_theory"}
+{"input_text": "Compute modular inverse and GCD of large integers", "target_invariant": "Euclidean GCD and Fermat little theorem modulo prime", "paradigm": "math_number_theory"}
+{"input_text": "Count prime divisors under modulo constraint", "target_invariant": "Prime sieve factorization up to sqrt(N)", "paradigm": "math_number_theory"}
+{"input_text": "Check divisor parity and prime powers modulo M", "target_invariant": "Prime sieve and modular arithmetic invariant", "paradigm": "math_number_theory"}
+{"input_text": "Schedule TV shows on at most two TVs without overlap", "target_invariant": "Sort intervals by start time and greedily assign earliest free slot", "paradigm": "greedy"}
+{"input_text": "Select maximum non-overlapping intervals", "target_invariant": "Sort by end time and greedily pick earliest finishing interval", "paradigm": "greedy"}
+{"input_text": "Find minimum coins or second largest element greedily", "target_invariant": "Sort values or scan linearly keeping optimal running state", "paradigm": "greedy"}
+{"input_text": "Binary search affordable shops for budget queries", "target_invariant": "Sort shop prices and answer queries with bisect_right", "paradigm": "greedy"}

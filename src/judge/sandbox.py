@@ -6,6 +6,8 @@ Extracts os.wait4 telemetry (ru_utime, ru_stime, ru_maxrss), wall-clock ms, and 
 CE, AC, WA, TLE, MLE, RE.
 """
 
+import hashlib
+import json
 import os
 import resource
 import shutil
@@ -18,6 +20,7 @@ from pathlib import Path
 from typing import Literal
 
 from hrm_agent.schemas import ExecutionTelemetry, VerdictType
+from hrm_agent.system_opt import detect_cpp_compiler
 
 
 def detect_sandbox_engine() -> Literal["nsjail", "bwrap", "setrlimit"]:
@@ -77,25 +80,54 @@ class SandboxRunner:
         self.bwrap_bin = shutil.which("bwrap")
         self.prlimit_bin = _detect_executable("prlimit", ["--version"])
         self.time_bin = _detect_executable("time", ["--version"])
+        self.taskset_bin = _detect_executable("taskset", ["--version"])
 
     def compile_cpp(
-        self, source_path: Path, output_binary_path: Path, timeout_seconds: float = 10.0
+        self, source_path: Path, output_binary_path: Path, timeout_seconds: float = 20.0
     ) -> tuple[bool, str]:
         """Compile C++20 source code with optimization and strict flags."""
+        compiler = detect_cpp_compiler()
+        if not compiler:
+            return False, "No C++ compiler found (checked g++, clang++, zig c++, ziglang)."
+
         cmd = [
-            "g++",
+            *compiler,
             "-O3",
             "-std=c++20",
             "-DONLINE_JUDGE",
             "-Wall",
             "-Wextra",
-            str(source_path),
-            "-o",
-            str(output_binary_path),
         ]
+        if any("zig" in part or "clang" in part for part in compiler):
+            cmd.append("-fno-builtin")
+        cmd.extend([str(source_path), "-o", str(output_binary_path)])
 
-        if self.cpu_affinity_mask and shutil.which("taskset"):
-            cmd = ["taskset", "-c", self.cpu_affinity_mask] + cmd
+        if self.cpu_affinity_mask and self.taskset_bin:
+            cmd = [self.taskset_bin, "-c", self.cpu_affinity_mask] + cmd
+
+        env = os.environ.copy()
+        is_zig = any("zig" in part for part in compiler)
+        if is_zig:
+            zig_cache = "/tmp/hrm_zig_cache"
+            os.makedirs(zig_cache, exist_ok=True)
+            env.setdefault("ZIG_GLOBAL_CACHE_DIR", zig_cache)
+            env.setdefault("ZIG_LOCAL_CACHE_DIR", zig_cache)
+
+        # Content-addressed binary cache avoids redundant slow cold compiles (especially under zig c++)
+        cache_dir = Path("/tmp/hrm_cpp_bin_cache")
+        cache_bin: Path | None = None
+        try:
+            src_bytes = source_path.read_bytes()
+            key_material = (" ".join(compiler) + "|" + " ".join(cmd[:-3])).encode("utf-8") + b"\0" + src_bytes
+            digest = hashlib.sha256(key_material).hexdigest()
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            cache_bin = cache_dir / digest
+            if cache_bin.exists():
+                shutil.copy2(cache_bin, output_binary_path)
+                os.chmod(output_binary_path, 0o755)
+                return True, ""
+        except Exception:
+            cache_bin = None
 
         try:
             res = subprocess.run(
@@ -103,9 +135,15 @@ class SandboxRunner:
                 capture_output=True,
                 text=True,
                 timeout=timeout_seconds,
+                env=env,
             )
             if res.returncode != 0:
                 return False, res.stderr
+            if cache_bin is not None and output_binary_path.exists():
+                try:
+                    shutil.copy2(output_binary_path, cache_bin)
+                except Exception:
+                    pass
             return True, ""
         except subprocess.TimeoutExpired:
             return False, f"Compilation timed out after {timeout_seconds}s"

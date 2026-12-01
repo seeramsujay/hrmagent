@@ -1,0 +1,348 @@
+{
+  "hrm_latent": {
+    "samples": 84,
+    "epochs": 15,
+    "device": "cpu",
+    "threads": 12,
+    "wall_seconds": 69.43,
+    "initial_loss": 6.6769,
+    "final_loss": 1.6538,
+    "final_paradigm_acc": 0.7976,
+    "epoch_history": [
+      {
+        "epoch": 1,
+        "loss": 6.6769,
+        "paradigm_acc": 0.5595
+      },
+      {
+        "epoch": 2,
+        "loss": 2.9279,
+        "paradigm_acc": 0.6429
+      },
+      {
+        "epoch": 3,
+        "loss": 1.7897,
+        "paradigm_acc": 0.75
+      },
+      {
+        "epoch": 4,
+        "loss": 1.6761,
+        "paradigm_acc": 0.75
+      },
+      {
+        "epoch": 5,
+        "loss": 1.6981,
+        "paradigm_acc": 0.7024
+      },
+      {
+        "epoch": 6,
+        "loss": 1.8152,
+        "paradigm_acc": 0.6786
+      },
+      {
+        "epoch": 7,
+        "loss": 1.7291,
+        "paradigm_acc": 0.7381
+      },
+      {
+        "epoch": 8,
+        "loss": 1.9814,
+        "paradigm_acc": 0.7024
+      },
+      {
+        "epoch": 9,
+        "loss": 2.3589,
+        "paradigm_acc": 0.6667
+      },
+      {
+        "epoch": 10,
+        "loss": 1.9315,
+        "paradigm_acc": 0.7143
+      },
+      {
+        "epoch": 11,
+        "loss": 1.5291,
+        "paradigm_acc": 0.7619
+      },
+      {
+        "epoch": 12,
+        "loss": 2.584,
+        "paradigm_acc": 0.7024
+      },
+      {
+        "epoch": 13,
+        "loss": 2.1356,
+        "paradigm_acc": 0.7143
+      },
+      {
+        "epoch": 14,
+        "loss": 1.3228,
+        "paradigm_acc": 0.7738
+      },
+      {
+        "epoch": 15,
+        "loss": 1.6538,
+        "paradigm_acc": 0.7976
+      }
+    ],
+    "checkpoint_path": "outputs/checkpoints_hrm_latent/hrm_latent_reasoner.pt"
+  },
+  "qwen_0.5b_lora": {
+    "base_model": "Qwen/Qwen2.5-Coder-0.5B-Instruct",
+    "train_data_path": "data/curated/swebench_terminalbench_sft.jsonl",
+    "samples": 40,
+    "epochs": 3,
+    "lora_r": 16,
+    "lora_alpha": 32,
+    "max_seq_length": 512,
+    "learning_rate": 0.0003,
+    "bf16": true,
+    "device": "cpu",
+    "trainable_params": 8798208,
+    "total_params": 502830976,
+    "trainable_pct": 1.7497,
+    "train_loss": 0.1969,
+    "initial_loss": 0.7372,
+    "final_loss": 0.1357,
+    "total_steps": 30,
+    "wall_seconds": 98.98,
+    "loss_history": [
+      {
+        "step": 1,
+        "loss": 0.7372101545333862
+      },
+      {
+        "step": 2,
+        "loss": 0.7299191951751709
+      },
+      {
+        "step": 3,
+        "loss": 0.5945641994476318
+      },
+      {
+        "step": 4,
+        "loss": 0.5460929870605469
+      },
+      {
+        "step": 5,
+        "loss": 0.18139587342739105
+      },
+      {
+        "step": 6,
+        "loss": 0.24447819590568542
+      },
+      {
+        "step": 7,
+        "loss": 0.19598343968391418
+      },
+      {
+        "step": 8,
+        "loss": 0.2495986968278885
+      },
+      {
+        "step": 9,
+        "loss": 0.09162670373916626
+      },
+      {
+        "step": 10,
+        "loss": 0.48590588569641113
+      },
+      {
+        "step": 11,
+        "loss": 0.0843605101108551
+      },
+      {
+        "step": 12,
+        "loss": 0.11097605526447296
+      },
+      {
+        "step": 13,
+        "loss": 0.13523107767105103
+      },
+      {
+        "step": 14,
+        "loss": 0.08933525532484055
+      },
+      {
+        "step": 15,
+        "loss": 0.13241635262966156
+      },
+      {
+        "step": 16,
+        "loss": 0.2585873007774353
+      },
+      {
+        "step": 17,
+        "loss": 0.04433255270123482
+      },
+      {
+        "step": 18,
+        "loss": 0.088904470205307
+      },
+      {
+        "step": 19,
+        "loss": 0.1468234360218048
+      },
+      {
+        "step": 20,
+        "loss": 0.0871453806757927
+      },
+      {
+        "step": 21,
+        "loss": 0.07629156112670898
+      },
+      {
+        "step": 22,
+        "loss": 0.08127263188362122
+      },
+      {
+        "step": 23,
+        "loss": 0.08803907036781311
+      },
+      {
+        "step": 24,
+        "loss": 0.046185482293367386
+      },
+      {
+        "step": 25,
+        "loss": 0.0408271923661232
+      },
+      {
+        "step": 26,
+        "loss": 0.03570108860731125
+      },
+      {
+        "step": 27,
+        "loss": 0.05008315294981003
+      },
+      {
+        "step": 28,
+        "loss": 0.08753939718008041
+      },
+      {
+        "step": 29,
+        "loss": 0.030155561864376068
+      },
+      {
+        "step": 30,
+        "loss": 0.1357317715883255
+      }
+    ],
+    "adapter_path": "outputs/checkpoints_swebench_tb_0.5b/final_adapter",
+    "gguf_smoke_test": {
+      "lora_path": "models/loras/qwen2.5-coder-0.5b-swebench-tb.gguf",
+      "lora_size_mb": 16.8,
+      "tokens_per_second": 73.41,
+      "sample_output_preview": "SEARCH: def avg(xs): return sum(xs)/len(xs)\nREPLACE: def avg(xs): return sum(xs) / len(xs) if xs else 0"
+    }
+  },
+  "qwen_1.5b_lora": {
+    "base_model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+    "train_data_path": "data/curated/swebench_terminalbench_sft.jsonl",
+    "samples": 40,
+    "epochs": 2,
+    "lora_r": 16,
+    "lora_alpha": 32,
+    "max_seq_length": 512,
+    "learning_rate": 0.0002,
+    "bf16": true,
+    "device": "cpu",
+    "trainable_params": 18464768,
+    "total_params": 1562179072,
+    "trainable_pct": 1.182,
+    "train_loss": 0.2488,
+    "initial_loss": 0.5584,
+    "final_loss": 0.1336,
+    "total_steps": 20,
+    "wall_seconds": 117.91,
+    "loss_history": [
+      {
+        "step": 1,
+        "loss": 0.5583598017692566
+      },
+      {
+        "step": 2,
+        "loss": 0.6477442383766174
+      },
+      {
+        "step": 3,
+        "loss": 0.5184864401817322
+      },
+      {
+        "step": 4,
+        "loss": 0.4345366954803467
+      },
+      {
+        "step": 5,
+        "loss": 0.15922637283802032
+      },
+      {
+        "step": 6,
+        "loss": 0.2711161673069
+      },
+      {
+        "step": 7,
+        "loss": 0.2522055208683014
+      },
+      {
+        "step": 8,
+        "loss": 0.2257421612739563
+      },
+      {
+        "step": 9,
+        "loss": 0.07707450538873672
+      },
+      {
+        "step": 10,
+        "loss": 0.41415029764175415
+      },
+      {
+        "step": 11,
+        "loss": 0.10801532864570618
+      },
+      {
+        "step": 12,
+        "loss": 0.16377374529838562
+      },
+      {
+        "step": 13,
+        "loss": 0.14268304407596588
+      },
+      {
+        "step": 14,
+        "loss": 0.1169789582490921
+      },
+      {
+        "step": 15,
+        "loss": 0.11652028560638428
+      },
+      {
+        "step": 16,
+        "loss": 0.309188574552536
+      },
+      {
+        "step": 17,
+        "loss": 0.07023745775222778
+      },
+      {
+        "step": 18,
+        "loss": 0.10146798938512802
+      },
+      {
+        "step": 19,
+        "loss": 0.15576863288879395
+      },
+      {
+        "step": 20,
+        "loss": 0.13356143236160278
+      }
+    ],
+    "adapter_path": "outputs/checkpoints_swebench_tb_1.5b/final_adapter",
+    "gguf_smoke_test": {
+      "lora_path": "models/loras/qwen2.5-coder-1.5b-swebench-tb.gguf",
+      "lora_size_mb": 35.24,
+      "tokens_per_second": 32.82,
+      "sample_output_preview": "```python\ndef avg(xs): return sum(xs) / len(xs) if xs else 0\n```"
+    }
+  }
+}

@@ -22,6 +22,7 @@ from rich.table import Table
 
 from hrm_agent.hrm_loop import HRMAgentLoop
 from hrm_agent.llm_engine import LlamaCppEngine, MockLLMEngine
+from hrm_agent.model_config import build_node_engines, load_models_config, resolve_node_configs
 from hrm_agent.schemas import ProblemSpec
 from judge.benchmark_eval import BenchmarkEvaluator
 from judge.sandbox import SandboxRunner
@@ -193,6 +194,7 @@ def solve_problem(
     mock: bool = typer.Option(False, help="Use deterministic mock LLM for testing/demo"),
     acp_backend: Optional[str] = typer.Option(None, help="Use an ACP agent ('agy', 'claude', or cmd) as LLM backend"),
     trace_output: str | None = typer.Option(None, help="Optional JSONL file to persist trace"),
+    device_profile: str = typer.Option("auto", help="Hardware profile: auto | edge | main"),
 ):
     """Solve a competitive programming problem using the 3-node HRM closed-loop pipeline."""
     console.print(Panel.fit(f"[bold yellow]Solving Problem: {problem_file}[/bold yellow]"))
@@ -213,31 +215,17 @@ def solve_problem(
         coder_engine = MockLLMEngine()
         critic_engine = MockLLMEngine()
     else:
-        # Load from configs/models.yaml
-        with open("configs/models.yaml", "r", encoding="utf-8") as f:
-            cfg = yaml.safe_load(f)
-        planner_cfg = cfg["option_a"]["node1_planner"]
-        coder_cfg = cfg["option_a"]["node2_coder"]
-        critic_cfg = cfg["option_a"]["node3_critic"]
-
-        planner_engine = LlamaCppEngine(
-            model_path=planner_cfg["model_path"],
-            n_ctx=planner_cfg.get("context_length", 2048),
-            type_k=planner_cfg.get("type_k", "q8_0"),
-            type_v=planner_cfg.get("type_v", "q8_0"),
-        )
-        coder_engine = LlamaCppEngine(
-            model_path=coder_cfg["model_path"],
-            n_ctx=coder_cfg.get("context_length", 2048),
-            type_k=coder_cfg.get("type_k", "q8_0"),
-            type_v=coder_cfg.get("type_v", "q8_0"),
-        )
-        critic_engine = LlamaCppEngine(
-            model_path=critic_cfg["model_path"],
-            n_ctx=critic_cfg.get("context_length", 2048),
-            type_k=critic_cfg.get("type_k", "q8_0"),
-            type_v=critic_cfg.get("type_v", "q8_0"),
-        )
+        cfg = load_models_config()
+        topology, nodes, rec = resolve_node_configs(cfg, device_profile)
+        console.print(f"[dim]Device tier: {rec['tier']} -> topology '{topology}' (ctx={rec['n_ctx']}, gpu_layers={rec['n_gpu_layers']})[/dim]")
+        missing = sorted({n["model_path"] for n in nodes.values() if not os.path.exists(n["model_path"])})
+        if missing:
+            console.print(f"[red]Missing GGUF model(s): {', '.join(missing)}. Run `python scripts/download_models.py`.[/red]")
+            raise typer.Exit(code=2)
+        engines = build_node_engines(nodes, LlamaCppEngine)
+        planner_engine = engines["node1_planner"]
+        coder_engine = engines["node2_coder"]
+        critic_engine = engines["node3_critic"]
 
     runner = SandboxRunner()
     loop = HRMAgentLoop(
@@ -271,6 +259,36 @@ def solve_problem(
             line_numbers=True,
         )
         console.print(Panel(syntax, title="Final Synthesized Code"))
+
+
+@app.command("profile")
+def show_profile(
+    as_json: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+    device_profile: str = typer.Option("auto", help="Preview a profile: auto | edge | main"),
+):
+    """Show detected hardware, device tier, and the runtime settings HRM will use."""
+    from dataclasses import asdict
+
+    from hrm_agent.system_opt import detect_system_profile, recommend_runtime_config
+
+    prof = detect_system_profile()
+    forced = "edge" if device_profile == "edge" else None
+    rec = recommend_runtime_config(prof, tier=forced)
+    if as_json:
+        console.print_json(json.dumps({"hardware": asdict(prof), "effective_cores": prof.effective_cores,
+                                       "effective_ram_gb": prof.effective_ram_gb, "runtime": rec}, default=str))
+        return
+    table = Table(title=f"HRM Device Profile — tier: {rec['tier']}")
+    table.add_column("Setting", style="cyan")
+    table.add_column("Value", style="green")
+    table.add_row("CPU", f"{prof.cpu_model} ({prof.arch})")
+    table.add_row("Device", prof.device_model or "-")
+    table.add_row("Cores (effective/physical/logical)", f"{prof.effective_cores}/{prof.physical_cores}/{prof.logical_threads}")
+    table.add_row("RAM (budget/total GB)", f"{prof.effective_ram_gb}/{prof.total_ram_gb}")
+    table.add_row("GPU", prof.gpu_name or ("Apple Metal" if prof.metal_available else "none"))
+    for k in ("model_profile", "n_ctx", "n_batch", "n_threads", "n_threads_batch", "n_gpu_layers", "type_k", "llm_taskset", "sandbox_taskset"):
+        table.add_row(k, str(rec[k]))
+    console.print(table)
 
 
 @app.command("eval-benchmark")
@@ -457,16 +475,145 @@ def merge_adapters(
 @app.command("terminalbench")
 def run_terminal_bench(
     report_path: str = typer.Option("outputs/terminal_bench_report.json", help="Path to save benchmark report JSON"),
+    agentic: bool = typer.Option(False, help="Run the 10-task unsolved Agentic TerminalBench suite"),
+    backend: str = typer.Option("llama-server", help="LLM backend for agentic mode ('llama-server', 'llama-cpp', 'mock')"),
+    model_path: str = typer.Option(
+        "models/gguf/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf",
+        help="GGUF model path for agentic mode",
+    ),
+    lora_path: Optional[str] = typer.Option(None, help="Optional GGUF LoRA adapter path"),
+    max_iters: int = typer.Option(3, help="Max closed-loop repair iterations per task"),
+    use_latent_hrm: bool = typer.Option(True, help="Enable HRMLatentSolver guidance in agentic mode"),
 ):
     """Run agentic TerminalBench diagnostics & execution benchmark suite."""
-    console.print(Panel.fit("[bold magenta]Running TerminalBench Benchmark Suite[/bold magenta]"))
-    from judge.terminal_bench import TerminalBenchEvaluator
+    if not agentic:
+        console.print(Panel.fit("[bold magenta]Running TerminalBench Benchmark Suite[/bold magenta]"))
+        from judge.terminal_bench import TerminalBenchEvaluator
 
-    evaluator = TerminalBenchEvaluator()
-    summary = evaluator.evaluate_all(output_report_path=report_path)
+        evaluator = TerminalBenchEvaluator()
+        summary = evaluator.evaluate_all(output_report_path=report_path)
+        console.print(
+            f"[bold green]TerminalBench Complete! Pass Rate: {summary['pass_rate_pct']}% "
+            f"({summary['passed_tasks']}/{summary['total_tasks']})[/bold green]"
+        )
+        return
+
+    console.print(Panel.fit(f"[bold magenta]Running Agentic TerminalBench ({backend})[/bold magenta]"))
+    from judge.terminal_bench import AgenticTerminalBenchEvaluator
+
+    if backend == "mock":
+        eng = MockLLMEngine()
+        ev = AgenticTerminalBenchEvaluator(eng, max_iters=max_iters, use_latent_hrm=use_latent_hrm)
+        summary = ev.evaluate_all(label="mock")
+    elif backend == "llama-cpp":
+        eng = LlamaCppEngine(model_path=model_path, lora_path=lora_path)
+        ev = AgenticTerminalBenchEvaluator(eng, max_iters=max_iters, use_latent_hrm=use_latent_hrm)
+        summary = ev.evaluate_all(label=Path(model_path).name)
+    else:
+        from hrm_agent.llm_engine import ManagedLlamaServer
+
+        with ManagedLlamaServer(model_path=model_path, lora_path=lora_path) as srv:
+            ev = AgenticTerminalBenchEvaluator(srv, max_iters=max_iters, use_latent_hrm=use_latent_hrm)
+            summary = ev.evaluate_all(label=Path(model_path).name)
+
+    Path(report_path).parent.mkdir(parents=True, exist_ok=True)
+    Path(report_path).write_text(json.dumps(summary, indent=2), encoding="utf-8")
     console.print(
-        f"[bold green]TerminalBench Complete! Pass Rate: {summary['pass_rate_pct']}% "
-        f"({summary['passed_tasks']}/{summary['total_tasks']})[/bold green]"
+        f"[bold green]Agentic TerminalBench Complete! Pass Rate: {summary['pass_rate_pct']}% "
+        f"({summary['passed_tasks']}/{summary['total_tasks']}) | {summary['avg_tokens_per_sec']} tok/s[/bold green]"
+    )
+
+
+@app.command("swebench")
+def run_swebench_cmd(
+    limit: int = typer.Option(8, help="Number of verified SWE-bench Lite instances to evaluate"),
+    model_path: str = typer.Option(
+        "models/gguf/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf",
+        help="GGUF coder model path",
+    ),
+    lora_path: Optional[str] = typer.Option(None, help="Optional GGUF LoRA adapter path"),
+    supervisor_model_path: Optional[str] = typer.Option(
+        "models/gguf/DeepSeek-R1-Distill-Qwen-1.5B-Q4_K_M.gguf",
+        help="Optional System-2 supervisor GGUF path",
+    ),
+    max_iters: int = typer.Option(2, help="Max closed-loop SEARCH/REPLACE repair iterations"),
+    report_path: str = typer.Option("outputs/swebench_eval_report.json", help="Output report JSON path"),
+    predictions_path: str = typer.Option("outputs/swebench_predictions.jsonl", help="Predictions JSONL path"),
+):
+    """Run local SWE-bench Lite verification & evaluation."""
+    from hrm_agent.llm_engine import ManagedLlamaServer
+    from judge.swebench_eval import (
+        HRMSWEBenchAgent,
+        evaluate_swebench_run,
+        verify_and_cache_local_subset,
+    )
+
+    console.print(Panel.fit("[bold cyan]Running Local SWE-bench Lite Evaluation[/bold cyan]"))
+    instances = verify_and_cache_local_subset(target_count=limit)
+    repos_dir = Path("/tmp/hrm_swebench_repos")
+
+    with ManagedLlamaServer(model_path=model_path, lora_path=lora_path) as coder_srv:
+        if supervisor_model_path and os.path.exists(supervisor_model_path):
+            with ManagedLlamaServer(model_path=supervisor_model_path) as sup_srv:
+                agent = HRMSWEBenchAgent(coder_engine=coder_srv, supervisor_engine=sup_srv, max_repair_iters=max_iters)
+                summary = evaluate_swebench_run(
+                    instances,
+                    agent,
+                    model_name=Path(model_path).name,
+                    repos_dir=repos_dir,
+                    predictions_jsonl_path=predictions_path,
+                )
+        else:
+            agent = HRMSWEBenchAgent(coder_engine=coder_srv, supervisor_engine=None, max_repair_iters=max_iters)
+            summary = evaluate_swebench_run(
+                instances,
+                agent,
+                model_name=Path(model_path).name,
+                repos_dir=repos_dir,
+                predictions_jsonl_path=predictions_path,
+            )
+
+    Path(report_path).parent.mkdir(parents=True, exist_ok=True)
+    Path(report_path).write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    console.print(
+        f"[bold green]SWE-bench Lite Complete: {summary['resolved_count']}/{summary['total_instances']} Resolved "
+        f"({summary['resolved_pct']}%) | Applied: {summary['patch_applied_count']}/{summary['total_instances']}[/bold green]"
+    )
+
+
+@app.command("official-terminalbench")
+def run_official_terminalbench_cmd(
+    limit: int = typer.Option(8, help="Number of verified official Terminal-Bench 2.0 tasks"),
+    model_path: str = typer.Option(
+        "models/gguf/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf",
+        help="GGUF model path",
+    ),
+    lora_path: Optional[str] = typer.Option(None, help="Optional GGUF LoRA adapter path"),
+    max_iters: int = typer.Option(3, help="Max closed-loop iterations per task"),
+    use_latent_hrm: bool = typer.Option(True, help="Enable HRMLatentSolver guidance"),
+    report_path: str = typer.Option(
+        "outputs/official_terminal_bench_2_report.json",
+        help="Output report JSON path",
+    ),
+):
+    """Run local evaluation on verified tasks from laude-institute/terminal-bench-2."""
+    from hrm_agent.llm_engine import ManagedLlamaServer
+    from judge.official_terminal_bench import (
+        OfficialTerminalBenchEvaluator,
+        verify_official_tb2_subset,
+    )
+
+    console.print(Panel.fit("[bold cyan]Running Official Terminal-Bench 2.0 Evaluation[/bold cyan]"))
+    tasks = verify_official_tb2_subset(target_count=limit)
+    with ManagedLlamaServer(model_path=model_path, lora_path=lora_path) as srv:
+        ev = OfficialTerminalBenchEvaluator(engine=srv, max_iters=max_iters, use_latent_hrm=use_latent_hrm)
+        summary = ev.evaluate_all(tasks=tasks, label=Path(model_path).name)
+
+    Path(report_path).parent.mkdir(parents=True, exist_ok=True)
+    Path(report_path).write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    console.print(
+        f"[bold green]Official TB 2.0 Complete: {summary['passed_tasks']}/{summary['total_tasks']} "
+        f"({summary['pass_rate_pct']}%) | {summary['avg_tokens_per_sec']} tok/s[/bold green]"
     )
 
 

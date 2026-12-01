@@ -1,0 +1,37 @@
+[
+  {
+    "task_id": "log-summary-date-ranges",
+    "task_dir": "/tmp/terminal-bench-2/log-summary-date-ranges",
+    "instruction_preview": "You are given multiple log files stored in /app/logs. Each log file name follows the pattern YYYY-MM-DD_<source>.log (e.g., 2025-08-10_db.log), indicating the date of the logs and their source. Each log line contains an event with a severity level. Your task is to analyze all logs and count how many"
+  },
+  {
+    "task_id": "regex-log",
+    "task_dir": "/tmp/terminal-bench-2/regex-log",
+    "instruction_preview": "Write a regex expression that matches dates in the format YYYY-MM-DD appearing in lines that contain an IPv4 address in a log file.\nIf multiple dates are present in a line, the regex should match only the last date in that line.\nAssume that February can have up to 29 days in all years, without disti"
+  },
+  {
+    "task_id": "cancel-async-tasks",
+    "task_dir": "/tmp/terminal-bench-2/cancel-async-tasks",
+    "instruction_preview": "Create a Python function called `async run_tasks(tasks: list[Callable[[], Awaitable[None]]], max_concurrent: int) -> None` where each task is an async job to be run and `max_concurrent` is the max number of tasks that can be run concurrently. Put the function in a file called `/app/run.py` so that i"
+  },
+  {
+    "task_id": "sqlite-db-truncate",
+    "task_dir": "/tmp/terminal-bench-2/sqlite-db-truncate",
+    "instruction_preview": "I have a sqlite database in /app/trunc.db that was corrupted through binary truncation. Recover as many of the rows as possible, and create a JSON file in /app/recover.json. The output should have the format [{\"word\": \"testwordXY\", \"value\": M}, {\"word\": \"testwordZZ\",\"value\": N}, ...]\n"
+  },
+  {
+    "task_id": "merge-diff-arc-agi-task",
+    "task_dir": "/tmp/terminal-bench-2/merge-diff-arc-agi-task",
+    "instruction_preview": "mkdir /app/repo, then initialize a git repo at /app/repo.\nFetch the first git bundle located at /app/bundle1.bundle and ensure it is checked out into a local branch named branch1, \nfetching from the HEAD reference,\nFetch the second git bundle located at /app/bundle2.bundle and ensure it is checked o"
+  },
+  {
+    "task_id": "llm-inference-batching-scheduler",
+    "task_dir": "/tmp/terminal-bench-2/llm-inference-batching-scheduler",
+    "instruction_preview": "In this task you will implement an **LLM inference batching scheduler (shape\u2011aware)**\nfor a static graph LLM inference system.  \n**Background **\nWhen running large language models on hardware\naccelerators (such as TPUs, RDUs, or bespoke inference chips) the compiled\nexecution graph has to operate on"
+  },
+  {
+    "task_id": "multi-source-data-merger",
+    "task_dir": "/tmp/terminal-bench-2/multi-source-data-merger",
+    "instruction_preview": "Merge user data from three different sources with different formats and schemas.\n\nInput files:\n\n- /data/source_a/users.json - Primary source (highest priority)\n- /data/source_b/users.csv - Secondary source\n- /data/source_c/users.parquet - Tertiary source\n\nRequirements:\n\n1. Read and parse all three d"
+  }
+]

@@ -9,10 +9,16 @@ Configured with:
 - TRL DPOTrainer with PEFT adapter-disabled reference model (no duplicate base model weights)
 """
 
+import inspect
+import json
 import os
+import time
+from pathlib import Path
 from typing import Any
 
 import yaml
+
+from hrm_agent.system_opt import detect_system_profile, recommend_runtime_config
 
 try:
     import torch
@@ -68,10 +74,17 @@ def train_sft(
     learning_rate: float | None = None,
     batch_size: int | None = None,
     grad_accum: int | None = None,
+    lora_r: int = 16,
+    lora_alpha: int = 32,
+    max_seq_length: int | None = None,
 ) -> str:
-    """Run bf16 LoRA SFT training within the 10GB RTX 3080 / 6GB RTX 4050 VRAM budget."""
+    """Run bf16 LoRA SFT training on CUDA GPU or Zen 4 AVX-512 BF16 CPU."""
     if torch is None:
         raise RuntimeError("PyTorch and Transformers are required for training.")
+
+    profile = detect_system_profile()
+    rec = recommend_runtime_config(profile)
+    has_cuda = torch.cuda.is_available()
 
     # Load YAML hyperparameters if available
     train_cfg: dict[str, Any] = {}
@@ -80,18 +93,28 @@ def train_sft(
             cfg = yaml.safe_load(f)
             train_cfg = cfg.get("training", {})
 
-    max_seq_len = train_cfg.get("max_seq_length", 2048)
+    max_seq_len = max_seq_length or train_cfg.get("max_seq_length", 2048)
     lr = learning_rate if learning_rate is not None else train_cfg.get("learning_rate", 2e-4)
     bs = batch_size if batch_size is not None else train_cfg.get("per_device_train_batch_size", 1)
     ga = grad_accum if grad_accum is not None else train_cfg.get("gradient_accumulation_steps", 4)
     ep = epochs if epochs is not None else train_cfg.get("num_train_epochs", 3)
-    use_bf16 = train_cfg.get("bf16", True) and torch.cuda.is_available() and torch.cuda.is_bf16_supported()
 
-    if train_cfg.get("use_liger_kernel", True):
-        apply_liger_cross_entropy()
+    if has_cuda:
+        use_bf16 = bool(train_cfg.get("bf16", True) and torch.cuda.is_bf16_supported())
+        if train_cfg.get("use_liger_kernel", True):
+            apply_liger_cross_entropy()
+    else:
+        torch.set_num_threads(int(rec["torch_num_threads"]))
+        use_bf16 = bool(rec["use_bf16_cpu"])
 
-    print(f"[HRM SFT] Loading base model: {base_model_name_or_path}")
-    device_map = "auto" if torch.cuda.is_available() else "cpu"
+    # Disable gradient checkpointing on high-RAM CPU to avoid redundant forward recomputation
+    use_grad_ckpt = has_cuda or profile.available_ram_gb < 14.0
+
+    print(
+        f"[HRM SFT] Loading base model: {base_model_name_or_path} "
+        f"(device={'cuda' if has_cuda else 'cpu'}, bf16={use_bf16}, grad_ckpt={use_grad_ckpt}, r={lora_r})"
+    )
+    device_map = "auto" if has_cuda else "cpu"
     torch_dtype = torch.bfloat16 if use_bf16 else torch.float32
 
     tokenizer = AutoTokenizer.from_pretrained(base_model_name_or_path, trust_remote_code=True)
@@ -100,18 +123,20 @@ def train_sft(
 
     model = AutoModelForCausalLM.from_pretrained(
         base_model_name_or_path,
-        torch_dtype=torch_dtype,
+        dtype=torch_dtype,
         device_map=device_map,
         trust_remote_code=True,
     )
 
-    # Enable gradient checkpointing to keep VRAM usage < 4.5 GB
-    model.gradient_checkpointing_enable()
+    if use_grad_ckpt:
+        model.gradient_checkpointing_enable()
 
     # Wrap model with LoRA
-    lora_config = get_lora_config(r=32, lora_alpha=64)
+    lora_config = get_lora_config(r=lora_r, lora_alpha=lora_alpha)
     model = get_peft_model(model, lora_config)
     model.print_trainable_parameters()
+    trainable_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    total_params = sum(p.numel() for p in model.parameters())
 
     # Load dataset
     raw_dataset = load_dataset("json", data_files=train_data_path, split="train")
@@ -127,13 +152,11 @@ def train_sft(
         max_prompt_len = max(64, max_seq_len - min_completion_len)
 
         for p, c in zip(prompts, completions):
-            # Reserve capacity for completion to guarantee supervised tokens
             prompt_enc = tokenizer(p + "\n", truncation=True, max_length=max_prompt_len, padding=False)
             prompt_ids = prompt_enc["input_ids"]
             comp_enc = tokenizer(c, truncation=True, max_length=max_seq_len - len(prompt_ids), padding=False)
             comp_ids = comp_enc["input_ids"]
 
-            # If completion is completely empty, provide at least the eos token
             if not comp_ids:
                 comp_ids = [tokenizer.eos_token_id or 0]
 
@@ -141,13 +164,11 @@ def train_sft(
             attn_mask = [1] * len(input_ids)
             labels = [-100] * len(prompt_ids) + list(comp_ids)
 
-            # Ensure truncation to max_seq_len and at least one supervised completion token
             if len(input_ids) > max_seq_len:
                 input_ids = input_ids[:max_seq_len]
                 attn_mask = attn_mask[:max_seq_len]
                 labels = labels[:max_seq_len]
 
-            # Guarantee at least one valid label
             if not any(lbl != -100 for lbl in labels):
                 labels[-1] = input_ids[-1]
 
@@ -163,40 +184,85 @@ def train_sft(
 
     tokenized_dataset = raw_dataset.map(tokenize_fn, batched=True, remove_columns=raw_dataset.column_names)
 
-    training_args = TrainingArguments(
-        output_dir=output_dir,
-        per_device_train_batch_size=bs,
-        gradient_accumulation_steps=ga,
-        num_train_epochs=ep,
-        learning_rate=lr,
-        lr_scheduler_type="cosine",
-        warmup_steps=1,
-        weight_decay=0.01,
-        bf16=use_bf16,
-        fp16=False,
-        optim="adamw_8bit" if torch.cuda.is_available() else "adamw_torch",
-        gradient_checkpointing=True,
-        logging_steps=1,
-        save_strategy="epoch",
-        save_total_limit=2,
-    )
+    ta_params = inspect.signature(TrainingArguments.__init__).parameters
+    ta_kwargs: dict[str, Any] = {
+        "output_dir": output_dir,
+        "per_device_train_batch_size": bs,
+        "gradient_accumulation_steps": ga,
+        "num_train_epochs": ep,
+        "learning_rate": lr,
+        "lr_scheduler_type": "cosine",
+        "warmup_steps": 1,
+        "weight_decay": 0.01,
+        "bf16": use_bf16,
+        "fp16": False,
+        "optim": "adamw_8bit" if has_cuda else "adamw_torch",
+        "gradient_checkpointing": use_grad_ckpt,
+        "logging_steps": 1,
+        "save_strategy": "no",
+        "report_to": "none",
+        "dataloader_pin_memory": has_cuda,
+    }
+    if "use_cpu" in ta_params:
+        ta_kwargs["use_cpu"] = not has_cuda
+    elif "no_cuda" in ta_params:
+        ta_kwargs["no_cuda"] = not has_cuda
+
+    training_args = TrainingArguments(**ta_kwargs)
 
     from transformers import Trainer
 
-    trainer = Trainer(
-        model=model,
-        args=training_args,
-        train_dataset=tokenized_dataset,
-        data_collator=DataCollatorForSeq2Seq(tokenizer, pad_to_multiple_of=8, return_tensors="pt"),
-    )
+    trainer_sig = inspect.signature(Trainer.__init__).parameters
+    trainer_kwargs: dict[str, Any] = {
+        "model": model,
+        "args": training_args,
+        "train_dataset": tokenized_dataset,
+        "data_collator": DataCollatorForSeq2Seq(tokenizer, pad_to_multiple_of=8, return_tensors="pt"),
+    }
+    if "processing_class" in trainer_sig:
+        trainer_kwargs["processing_class"] = tokenizer
+
+    trainer = Trainer(**trainer_kwargs)
 
     print("[HRM SFT] Commencing training...")
-    trainer.train()
+    t0 = time.perf_counter()
+    train_output = trainer.train()
+    wall_sec = round(time.perf_counter() - t0, 2)
 
     final_adapter_path = os.path.join(output_dir, "final_adapter")
     model.save_pretrained(final_adapter_path)
     tokenizer.save_pretrained(final_adapter_path)
-    print(f"[HRM SFT] Successfully saved LoRA adapter to {final_adapter_path}")
+
+    loss_history = [
+        {"step": int(entry.get("step", 0)), "loss": float(entry["loss"])}
+        for entry in trainer.state.log_history
+        if "loss" in entry
+    ]
+    metrics = {
+        "base_model": base_model_name_or_path,
+        "train_data_path": train_data_path,
+        "samples": len(raw_dataset),
+        "epochs": ep,
+        "lora_r": lora_r,
+        "lora_alpha": lora_alpha,
+        "max_seq_length": max_seq_len,
+        "learning_rate": lr,
+        "bf16": use_bf16,
+        "device": "cuda" if has_cuda else "cpu",
+        "trainable_params": trainable_params,
+        "total_params": total_params,
+        "trainable_pct": round((trainable_params / total_params) * 100.0, 4) if total_params else 0.0,
+        "train_loss": round(float(getattr(train_output, "training_loss", 0.0)), 4),
+        "initial_loss": round(loss_history[0]["loss"], 4) if loss_history else None,
+        "final_loss": round(loss_history[-1]["loss"], 4) if loss_history else None,
+        "total_steps": int(getattr(train_output, "global_step", len(loss_history))),
+        "wall_seconds": wall_sec,
+        "loss_history": loss_history,
+        "adapter_path": final_adapter_path,
+    }
+    Path(output_dir).mkdir(parents=True, exist_ok=True)
+    Path(output_dir, "training_metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
+    print(f"[HRM SFT] Saved LoRA adapter to {final_adapter_path} (wall={wall_sec}s, loss={metrics['train_loss']})")
     return final_adapter_path
 
 

@@ -9,226 +9,208 @@ Implements:
 4. Zero-Token Latent Reasoning: Solves algorithmic invariants internally before emitting text.
 """
 
-from dataclasses import dataclass
-from typing import Any, Dict, Optional, Tuple
+import importlib.util
+from pathlib import Path
+from typing import Any, Dict, Optional
 
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-from pydantic import BaseModel
+import numpy as np
 
+from hrm_agent.hrm_latent_config import PARADIGM_INVARIANTS, PARADIGM_LABELS, HRMLatentConfig
+from hrm_agent.latent_onnx import OnnxLatentRuntime, onnx_available
+from hrm_agent.system_opt import detect_system_profile, recommend_runtime_config
 
-class HRMLatentConfig(BaseModel):
-    """Configuration for Sapient-style recurrent HRM latent engine."""
+__all__ = [
+    "PARADIGM_INVARIANTS",
+    "PARADIGM_LABELS",
+    "HRMLatentConfig",
+    "HRMLatentSolver",
+    "HRMLatentReasoner",
+    "HRMLatentCarry",
+]
 
-    hidden_size: int = 512
-    num_heads: int = 8
-    H_cycles: int = 2
-    L_cycles: int = 3
-    H_layers: int = 2
-    L_layers: int = 2
-    expansion: float = 2.0
-    rms_norm_eps: float = 1e-5
-    halt_threshold: float = 0.85
-    max_steps: int = 12
-    vocab_size: int = 32000
-    forward_dtype: str = "float32"
+_TORCH_MODEL_NAMES = {"HRMLatentReasoner", "HRMLatentCarry", "HRMLatentModule", "HRMAttentionBlock", "RMSNorm", "SwiGLUMlp"}
 
 
-@dataclass
-class HRMLatentCarry:
-    """Continuous latent memory carry for dual recurrent modules."""
+def __getattr__(name: str) -> Any:
+    """Lazily expose the torch model classes so importing this module never requires torch."""
+    if name in _TORCH_MODEL_NAMES:
+        from hrm_agent import hrm_latent_model
 
-    z_H: torch.Tensor
-    z_L: torch.Tensor
-    step: int = 0
-    converged: bool = False
-    halting_prob: float = 0.0
+        return getattr(hrm_latent_model, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
-class RMSNorm(nn.Module):
-    def __init__(self, dim: int, eps: float = 1e-5):
-        super().__init__()
-        self.eps = eps
-        self.weight = nn.Parameter(torch.ones(dim))
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        variance = x.pow(2).mean(-1, keepdim=True)
-        return x * torch.rsqrt(variance + self.eps) * self.weight
-
-
-class SwiGLUMlp(nn.Module):
-    def __init__(self, hidden_size: int, expansion: float = 2.0):
-        super().__init__()
-        intermediate = int(hidden_size * expansion)
-        self.w1 = nn.Linear(hidden_size, intermediate, bias=False)
-        self.w2 = nn.Linear(hidden_size, intermediate, bias=False)
-        self.w3 = nn.Linear(intermediate, hidden_size, bias=False)
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return self.w3(F.silu(self.w1(x)) * self.w2(x))
-
-
-class HRMAttentionBlock(nn.Module):
-    """Recurrent block executing Multi-Head Attention and SwiGLU with RMSNorm."""
-
-    def __init__(self, config: HRMLatentConfig):
-        super().__init__()
-        self.norm1 = RMSNorm(config.hidden_size, config.rms_norm_eps)
-        self.norm2 = RMSNorm(config.hidden_size, config.rms_norm_eps)
-        self.attn = nn.MultiheadAttention(
-            embed_dim=config.hidden_size,
-            num_heads=config.num_heads,
-            batch_first=True,
-        )
-        self.mlp = SwiGLUMlp(config.hidden_size, config.expansion)
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        norm_x = self.norm1(x)
-        attn_out, _ = self.attn(norm_x, norm_x, norm_x)
-        x = x + attn_out
-        x = x + self.mlp(self.norm2(x))
-        return x
-
-
-class HRMLatentModule(nn.Module):
-    """Recurrent module stack (Module H or Module L)."""
-
-    def __init__(self, num_layers: int, config: HRMLatentConfig):
-        super().__init__()
-        self.layers = nn.ModuleList([HRMAttentionBlock(config) for _ in range(num_layers)])
-
-    def forward(self, hidden_states: torch.Tensor, state_injection: torch.Tensor) -> torch.Tensor:
-        h = hidden_states + state_injection
-        for layer in self.layers:
-            h = layer(h)
-        return h
-
-
-class HRMLatentReasoner(nn.Module):
-    """Sapient-style Dual-Timescale Latent Recurrent Reasoning Model."""
-
-    def __init__(self, config: HRMLatentConfig | None = None):
-        super().__init__()
-        self.config = config or HRMLatentConfig()
-        dim = self.config.hidden_size
-
-        self.embed_tokens = nn.Embedding(self.config.vocab_size, dim)
-        self.H_module = HRMLatentModule(self.config.H_layers, self.config)
-        self.L_module = HRMLatentModule(self.config.L_layers, self.config)
-
-        # ACT Halting head (Q-value: continue vs halt)
-        self.halt_head = nn.Linear(dim, 2)
-
-        # Invariant projection head (projects continuous attractor state into discrete concept tokens)
-        self.concept_head = nn.Linear(dim, dim)
-
-        # Initial recurrent states
-        self.H_init = nn.Parameter(torch.randn(1, 1, dim) * 0.02)
-        self.L_init = nn.Parameter(torch.randn(1, 1, dim) * 0.02)
-
-    def init_carry(self, batch_size: int, seq_len: int) -> HRMLatentCarry:
-        z_H = self.H_init.expand(batch_size, seq_len, -1).clone()
-        z_L = self.L_init.expand(batch_size, seq_len, -1).clone()
-        return HRMLatentCarry(z_H=z_H, z_L=z_L, step=0)
-
-    def forward_recurrent_step(
-        self,
-        input_embeds: torch.Tensor,
-        carry: HRMLatentCarry,
-    ) -> Tuple[HRMLatentCarry, torch.Tensor, torch.Tensor]:
-        """Execute one complete dual-timescale recurrence step (H_cycles x L_cycles)."""
-        z_H = carry.z_H
-        z_L = carry.z_L
-
-        # Recurrent dual-timescale iteration (Sapient HRM Algorithm 1)
-        for _h in range(self.config.H_cycles):
-            for _l in range(self.config.L_cycles):
-                # Low-level fast module receives additive injection of z_H and input embeddings
-                z_L = self.L_module(z_L, z_H + input_embeds)
-            # High-level slow module updates based on converged low-level state
-            z_H = self.H_module(z_H, z_L)
-
-        # Evaluate halting probability
-        pooled = z_H.mean(dim=1)
-        halt_logits = self.halt_head(pooled)
-        halt_probs = F.softmax(halt_logits, dim=-1)
-        prob_halt = halt_probs[:, 1].mean().item()
-
-        converged = prob_halt >= self.config.halt_threshold or (carry.step + 1 >= self.config.max_steps)
-
-        new_carry = HRMLatentCarry(
-            z_H=z_H,
-            z_L=z_L,
-            step=carry.step + 1,
-            converged=converged,
-            halting_prob=prob_halt,
-        )
-
-        concept_repr = self.concept_head(z_H)
-        return new_carry, concept_repr, halt_logits
-
-    def reason_to_convergence(self, input_ids: torch.Tensor) -> Tuple[torch.Tensor, int, float]:
-        """Iterate latent recurrence until adaptive halting convergence."""
-        embeds = self.embed_tokens(input_ids)
-        batch_size, seq_len, _ = embeds.shape
-        carry = self.init_carry(batch_size, seq_len)
-
-        steps = 0
-        while not carry.converged:
-            carry, concept_repr, _ = self.forward_recurrent_step(embeds, carry)
-            steps += 1
-
-        return concept_repr, steps, carry.halting_prob
+def torch_available() -> bool:
+    return importlib.util.find_spec("torch") is not None
 
 
 class HRMLatentSolver:
-    """High-level abstraction exposing pure latent invariant discovery for competitive programming."""
+    """High-level abstraction exposing pure latent invariant discovery for coding & CP tasks.
 
-    def __init__(self, model_path: Optional[str] = None, device: str = "auto"):
-        self.device = "cuda" if device == "auto" and torch.cuda.is_available() else "cpu"
-        self.config = HRMLatentConfig()
-        self.model = HRMLatentReasoner(self.config).to(self.device)
+    Backends (``backend="auto"`` picks the lightest one that has weights available):
+
+    - ``onnx``      ONNX Runtime, no torch needed. Preferred whenever an exported model exists.
+    - ``torch``     Eager PyTorch (training / reference; required to load ``.pt`` checkpoints).
+    - ``heuristic`` Keyword routing only (no latent compute) when neither runtime is installed.
+    """
+
+    DEFAULT_CHECKPOINT = "outputs/checkpoints_hrm_latent/hrm_latent_reasoner.pt"
+    DEFAULT_ONNX = "outputs/checkpoints_hrm_latent/hrm_latent_reasoner.onnx"
+
+    def __init__(
+        self,
+        model_path: Optional[str] = None,
+        device: str = "auto",
+        use_bf16_cpu: bool | None = None,
+        backend: str = "auto",
+    ):
+        if backend not in ("auto", "onnx", "torch", "heuristic"):
+            raise ValueError("backend must be one of: auto, onnx, torch, heuristic")
+        profile = detect_system_profile()
+        rec = recommend_runtime_config(profile)
+        self.backend = self._select_backend(backend, model_path)
+        self.checkpoint_loaded = False
+        self.has_learned_paradigm_head = False
+        self.model: Any = None
+        self._onnx: OnnxLatentRuntime | None = None
+        self.use_bf16_cpu = False if use_bf16_cpu is None else use_bf16_cpu
+
+        if self.backend == "onnx":
+            onnx_path = model_path if model_path and model_path.endswith(".onnx") else self._sibling_onnx(model_path)
+            # Tiny [1, seq, 256/512] latent steps run fastest at <= 4 threads
+            self._onnx = OnnxLatentRuntime(onnx_path, num_threads=min(4, int(rec["torch_num_threads"])))
+            self.config = self._onnx.config
+            self.device = "onnx:" + self._onnx.providers[0].replace("ExecutionProvider", "").lower()
+            self.checkpoint_loaded = True
+            self.has_learned_paradigm_head = self._onnx.has_learned_paradigm_head
+        elif self.backend == "torch":
+            self._init_torch(model_path, device, rec)
+        else:
+            self.config = HRMLatentConfig()
+            self.device = "none"
+
+    # -- backend selection / construction -------------------------------------------------------
+
+    def _sibling_onnx(self, model_path: str | None) -> str:
+        if model_path:
+            return str(Path(model_path).with_suffix(".onnx"))
+        return self.DEFAULT_ONNX
+
+    def _select_backend(self, backend: str, model_path: str | None) -> str:
+        onnx_ok, torch_ok = onnx_available(), torch_available()
+        if backend == "onnx" and not onnx_ok:
+            raise RuntimeError("backend='onnx' needs onnxruntime: `uv pip install onnxruntime`")
+        if backend == "torch" and not torch_ok:
+            raise RuntimeError("backend='torch' needs torch: `uv pip install torch`")
+        if backend != "auto":
+            return backend
+        if model_path:
+            if model_path.endswith(".onnx"):
+                return "onnx" if onnx_ok else "heuristic"
+            sibling = Path(self._sibling_onnx(model_path))
+            if torch_ok:
+                return "torch"
+            return "onnx" if onnx_ok and sibling.exists() else "heuristic"
+        if onnx_ok and Path(self.DEFAULT_ONNX).exists():
+            return "onnx"
+        return "torch" if torch_ok else "heuristic"
+
+    def _init_torch(self, model_path: str | None, device: str, rec: dict[str, Any]) -> None:
+        import torch
+
+        from hrm_agent.hrm_latent_model import HRMLatentReasoner
+
+        self.device = "cuda" if device == "auto" and torch.cuda.is_available() else ("cpu" if device == "auto" else device)
+        if self.device == "cpu":
+            try:
+                # Tiny [1, seq, 256/512] latent steps run fastest at <= 4 threads in FP32
+                torch.set_num_threads(min(4, int(rec["torch_num_threads"])))
+            except Exception:
+                pass
+        ckpt_path = model_path or (self.DEFAULT_CHECKPOINT if Path(self.DEFAULT_CHECKPOINT).exists() else None)
+        if ckpt_path and Path(ckpt_path).exists():
+            ckpt = torch.load(ckpt_path, map_location=self.device, weights_only=True)
+            self.config = HRMLatentConfig.model_validate(ckpt.get("config", {}))
+            self.model = HRMLatentReasoner(self.config).to(self.device)
+            state_dict = ckpt.get("state_dict", {})
+            self.model.load_state_dict(state_dict, strict=False)
+            self.checkpoint_loaded = True
+            self.has_learned_paradigm_head = "paradigm_head.weight" in state_dict
+        else:
+            self.config = HRMLatentConfig()
+            self.model = HRMLatentReasoner(self.config).to(self.device)
         self.model.eval()
 
-    def discover_invariant(self, problem_description: str, constraints: str) -> Dict[str, Any]:
+    # -- inference ------------------------------------------------------------------------------
+
+    @staticmethod
+    def _tokenize(text: str) -> list[int]:
+        ids = [min(ord(c), 31999) for c in text[:256]]
+        return ids or [1, 2, 3]
+
+    def _latent_reason(self, combined: str) -> tuple[np.ndarray, int, float, float]:
+        """Return (paradigm_probs, steps, halting_prob, concept_norm) for the active backend."""
+        ids = self._tokenize(combined)
+        if self.backend == "onnx":
+            assert self._onnx is not None
+            out = self._onnx.reason(ids)
+            return out["paradigm_probs"], out["steps"], out["halt_prob"], out["concept_norm"]
+        if self.backend == "torch":
+            import torch
+            import torch.nn.functional as F
+
+            tokens = torch.tensor([ids], device=self.device)
+            with torch.inference_mode():
+                if self.device == "cpu" and self.use_bf16_cpu:
+                    with torch.autocast(device_type="cpu", dtype=torch.bfloat16):
+                        concept_repr, steps, halt_prob = self.model.reason_to_convergence(tokens)
+                        paradigm_logits = self.model.paradigm_head(concept_repr.mean(dim=1))
+                else:
+                    concept_repr, steps, halt_prob = self.model.reason_to_convergence(tokens)
+                    paradigm_logits = self.model.paradigm_head(concept_repr.mean(dim=1))
+                probs = F.softmax(paradigm_logits.float(), dim=-1).squeeze(0).cpu().numpy()
+                return probs, steps, halt_prob, float(concept_repr.float().norm().item())
+        return np.zeros(len(PARADIGM_LABELS), dtype=np.float32), 0, 0.0, 0.0
+
+    def discover_invariant(self, problem_description: str, constraints: str = "") -> Dict[str, Any]:
         """Extract mathematical invariant and algorithmic paradigm in latent space."""
-        # Simple heuristic token hashing for standalone latent reasoning simulation
-        tokens = torch.tensor([[min(ord(c), 31999) for c in problem_description[:256]]], device=self.device)
-        if tokens.shape[1] == 0:
-            tokens = torch.tensor([[1, 2, 3]], device=self.device)
+        combined = f"{problem_description}\n{constraints}".strip()
+        probs, steps, halt_prob, concept_norm = self._latent_reason(combined)
+        pred_idx = int(probs.argmax()) if probs.any() else PARADIGM_LABELS.index("greedy")
+        learned_paradigm = PARADIGM_LABELS[pred_idx]
+        learned_conf = float(probs[pred_idx])
 
-        with torch.no_grad():
-            concept_repr, steps, halt_prob = self.model.reason_to_convergence(tokens)
-
-        # Invariant classification based on latent energy and problem signatures
+        # Deterministic keyword priors preserve CP compatibility while learned head handles SWE/TB domains
         desc_lower = problem_description.lower()
         if any(w in desc_lower for w in ["stone", "pile", "nim", "turn", "win", "lose", "game"]):
             paradigm = "game_theory"
-            invariant_text = (
-                "Sprague-Grundy XOR sum theorem; optimal moves preserve 0-XOR P-position; O(1) periodic cycles."
-            )
         elif any(w in desc_lower for w in ["maximum points", "dp", "subsequence", "ways"]):
             paradigm = "dynamic_programming"
-            invariant_text = (
-                "Optimal substructure via frequency state array; dp[i] = max(dp[i-1], dp[i-2] + count[i]*i)."
-            )
         elif any(w in desc_lower for w in ["shortest path", "dijkstra", "graph", "weight"]):
             paradigm = "shortest_path"
-            invariant_text = (
-                "Dijkstra priority queue greedily expands minimal unvisited distance; triangle inequality invariant."
-            )
         elif any(w in desc_lower for w in ["prime", "divisor", "gcd", "modulo"]):
             paradigm = "math_number_theory"
-            invariant_text = "Prime sieve bounding; T-primes must be squares of distinct primes."
+        elif self.has_learned_paradigm_head and learned_conf >= 0.45:
+            paradigm = learned_paradigm
+        elif any(w in desc_lower for w in ["log", "csv", "json", "parse", "aggregate", "summary", "metrics"]):
+            paradigm = "terminal_diagnostics"
+        elif any(w in desc_lower for w in ["compile", "overflow", "int64", "yaml", "refactor", "rename", "sed"]):
+            paradigm = "build_refactor"
+        elif any(w in desc_lower for w in ["bug", "traceback", "error", "exception", "patch", "fix", "issue", "fail"]):
+            paradigm = "code_repair"
         else:
             paradigm = "greedy"
-            invariant_text = "Sweep-line interval reservation sorting by start coordinates."
+
+        invariant_text = PARADIGM_INVARIANTS.get(paradigm, PARADIGM_INVARIANTS["greedy"])
 
         return {
             "paradigm": paradigm,
+            "learned_paradigm": learned_paradigm,
+            "paradigm_confidence": round(learned_conf, 3),
+            "checkpoint_loaded": self.checkpoint_loaded,
             "invariant": invariant_text,
             "latent_steps": steps,
             "halting_probability": round(halt_prob, 3),
-            "latent_vector_norm": round(concept_repr.norm().item(), 2),
+            "latent_vector_norm": round(concept_norm, 2),
+            "backend": self.backend,
         }

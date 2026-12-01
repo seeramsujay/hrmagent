@@ -1,0 +1,311 @@
+{
+  "system_profile": {
+    "cpu_model": "AMD Ryzen 9 7900X 12-Core Processor",
+    "physical_cores": 12,
+    "logical_threads": 24,
+    "isa_flags": [
+      "avx2",
+      "avx512_bf16",
+      "avx512_bitalg",
+      "avx512_vbmi2",
+      "avx512_vnni",
+      "avx512_vpopcntdq",
+      "avx512bw",
+      "avx512cd",
+      "avx512dq",
+      "avx512f",
+      "avx512ifma",
+      "avx512vbmi",
+      "avx512vl",
+      "f16c",
+      "fma"
+    ],
+    "has_avx2": true,
+    "has_avx512f": true,
+    "has_avx512_vnni": true,
+    "has_avx512_bf16": true,
+    "total_ram_gb": 29.96,
+    "available_ram_gb": 25.54,
+    "cuda_available": false,
+    "gpu_name": null,
+    "cpp_compiler": [
+      "/home/ds/Projects/hrmagent/.venv/bin/python",
+      "-m",
+      "ziglang",
+      "c++"
+    ],
+    "llama_server_bin": "/home/ds/Projects/hrmagent/.tools/llama.cpp/llama-server",
+    "llama_bench_bin": "/home/ds/Projects/hrmagent/.tools/llama.cpp/llama-bench",
+    "llama_quantize_bin": "/home/ds/Projects/hrmagent/.tools/llama.cpp/llama-quantize",
+    "convert_lora_script": "/home/ds/Projects/hrmagent/.tools/llama.cpp/convert_lora_to_gguf.py"
+  },
+  "recommended_config": {
+    "n_threads": 4,
+    "n_threads_batch": 12,
+    "n_batch": 1024,
+    "n_ubatch": 512,
+    "n_ctx": 4096,
+    "flash_attn": true,
+    "type_k": "f16",
+    "type_v": "f16",
+    "use_mmap": true,
+    "cache_reuse": 256,
+    "llm_taskset": "0-11",
+    "sandbox_taskset": "12-23",
+    "torch_num_threads": 12,
+    "use_bf16_cpu": true
+  },
+  "best_threads": 4,
+  "thread_sweep": [
+    {
+      "model": "Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf",
+      "threads": 4,
+      "n_batch": 1024,
+      "flash_attn": 1,
+      "cache_type": "q8_0",
+      "taskset": "none",
+      "pp_tok_s": 295.4,
+      "tg_tok_s": 36.69
+    },
+    {
+      "model": "Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf",
+      "threads": 6,
+      "n_batch": 1024,
+      "flash_attn": 1,
+      "cache_type": "q8_0",
+      "taskset": "none",
+      "pp_tok_s": 408.05,
+      "tg_tok_s": 36.0
+    },
+    {
+      "model": "Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf",
+      "threads": 8,
+      "n_batch": 1024,
+      "flash_attn": 1,
+      "cache_type": "q8_0",
+      "taskset": "none",
+      "pp_tok_s": 492.64,
+      "tg_tok_s": 35.17
+    },
+    {
+      "model": "Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf",
+      "threads": 10,
+      "n_batch": 1024,
+      "flash_attn": 1,
+      "cache_type": "q8_0",
+      "taskset": "none",
+      "pp_tok_s": 574.8,
+      "tg_tok_s": 35.75
+    },
+    {
+      "model": "Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf",
+      "threads": 12,
+      "n_batch": 1024,
+      "flash_attn": 1,
+      "cache_type": "q8_0",
+      "taskset": "none",
+      "pp_tok_s": 655.12,
+      "tg_tok_s": 35.1
+    },
+    {
+      "model": "Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf",
+      "threads": 16,
+      "n_batch": 1024,
+      "flash_attn": 1,
+      "cache_type": "q8_0",
+      "taskset": "none",
+      "pp_tok_s": 614.37,
+      "tg_tok_s": 34.26
+    },
+    {
+      "model": "Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf",
+      "threads": 24,
+      "n_batch": 1024,
+      "flash_attn": 1,
+      "cache_type": "q8_0",
+      "taskset": "none",
+      "pp_tok_s": 661.16,
+      "tg_tok_s": 33.53
+    }
+  ],
+  "config_sweep": [
+    {
+      "model": "Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf",
+      "threads": 4,
+      "n_batch": 512,
+      "flash_attn": 1,
+      "cache_type": "q8_0",
+      "taskset": "none",
+      "pp_tok_s": 293.83,
+      "tg_tok_s": 36.73
+    },
+    {
+      "model": "Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf",
+      "threads": 4,
+      "n_batch": 1024,
+      "flash_attn": 1,
+      "cache_type": "q8_0",
+      "taskset": "none",
+      "pp_tok_s": 294.55,
+      "tg_tok_s": 36.7
+    },
+    {
+      "model": "Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf",
+      "threads": 4,
+      "n_batch": 2048,
+      "flash_attn": 1,
+      "cache_type": "q8_0",
+      "taskset": "none",
+      "pp_tok_s": 295.36,
+      "tg_tok_s": 36.75
+    },
+    {
+      "model": "Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf",
+      "threads": 4,
+      "n_batch": 1024,
+      "flash_attn": 0,
+      "cache_type": "f16",
+      "taskset": "none",
+      "pp_tok_s": 306.86,
+      "tg_tok_s": 36.32
+    },
+    {
+      "model": "Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf",
+      "threads": 4,
+      "n_batch": 1024,
+      "flash_attn": 1,
+      "cache_type": "f16",
+      "taskset": "none",
+      "pp_tok_s": 329.58,
+      "tg_tok_s": 36.78
+    },
+    {
+      "model": "Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf",
+      "threads": 4,
+      "n_batch": 1024,
+      "flash_attn": 1,
+      "cache_type": "q8_0",
+      "taskset": "none",
+      "pp_tok_s": 295.33,
+      "tg_tok_s": 36.69
+    },
+    {
+      "model": "Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf",
+      "threads": 4,
+      "n_batch": 1024,
+      "flash_attn": 1,
+      "cache_type": "q8_0",
+      "taskset": "0-3",
+      "pp_tok_s": 295.36,
+      "tg_tok_s": 36.69
+    }
+  ],
+  "per_model_comparison": [
+    {
+      "model": "Qwen2.5-Coder-0.5B-Instruct-Q5_K_M.gguf",
+      "legacy_8t_b512_fa0": {
+        "model": "Qwen2.5-Coder-0.5B-Instruct-Q5_K_M.gguf",
+        "threads": 8,
+        "n_batch": 512,
+        "flash_attn": 0,
+        "cache_type": "f16",
+        "taskset": "none",
+        "pp_tok_s": 619.06,
+        "tg_tok_s": 86.51
+      },
+      "optimized_decode": {
+        "model": "Qwen2.5-Coder-0.5B-Instruct-Q5_K_M.gguf",
+        "threads": 4,
+        "n_batch": 1024,
+        "flash_attn": 1,
+        "cache_type": "f16",
+        "taskset": "0-3",
+        "pp_tok_s": 378.42,
+        "tg_tok_s": 85.9
+      },
+      "optimized_prefill": {
+        "model": "Qwen2.5-Coder-0.5B-Instruct-Q5_K_M.gguf",
+        "threads": 12,
+        "n_batch": 1024,
+        "flash_attn": 1,
+        "cache_type": "f16",
+        "taskset": "0-11",
+        "pp_tok_s": 860.12,
+        "tg_tok_s": 87.29
+      }
+    },
+    {
+      "model": "Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf",
+      "legacy_8t_b512_fa0": {
+        "model": "Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf",
+        "threads": 8,
+        "n_batch": 512,
+        "flash_attn": 0,
+        "cache_type": "f16",
+        "taskset": "none",
+        "pp_tok_s": 515.89,
+        "tg_tok_s": 35.17
+      },
+      "optimized_decode": {
+        "model": "Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf",
+        "threads": 4,
+        "n_batch": 1024,
+        "flash_attn": 1,
+        "cache_type": "f16",
+        "taskset": "0-3",
+        "pp_tok_s": 330.0,
+        "tg_tok_s": 36.82
+      },
+      "optimized_prefill": {
+        "model": "Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf",
+        "threads": 12,
+        "n_batch": 1024,
+        "flash_attn": 1,
+        "cache_type": "f16",
+        "taskset": "0-11",
+        "pp_tok_s": 733.48,
+        "tg_tok_s": 35.14
+      }
+    },
+    {
+      "model": "DeepSeek-R1-Distill-Qwen-1.5B-Q4_K_M.gguf",
+      "legacy_8t_b512_fa0": {
+        "model": "DeepSeek-R1-Distill-Qwen-1.5B-Q4_K_M.gguf",
+        "threads": 8,
+        "n_batch": 512,
+        "flash_attn": 0,
+        "cache_type": "f16",
+        "taskset": "none",
+        "pp_tok_s": 521.23,
+        "tg_tok_s": 35.23
+      },
+      "optimized_decode": {
+        "model": "DeepSeek-R1-Distill-Qwen-1.5B-Q4_K_M.gguf",
+        "threads": 4,
+        "n_batch": 1024,
+        "flash_attn": 1,
+        "cache_type": "f16",
+        "taskset": "0-3",
+        "pp_tok_s": 321.83,
+        "tg_tok_s": 36.95
+      },
+      "optimized_prefill": {
+        "model": "DeepSeek-R1-Distill-Qwen-1.5B-Q4_K_M.gguf",
+        "threads": 12,
+        "n_batch": 1024,
+        "flash_attn": 1,
+        "cache_type": "f16",
+        "taskset": "0-11",
+        "pp_tok_s": 735.46,
+        "tg_tok_s": 35.13
+      }
+    }
+  ],
+  "latent_solver_benchmark": {
+    "fp32_4t_ms": 180.32,
+    "optimized_bf16_ms": 192.76,
+    "threads": 12,
+    "bf16_enabled": true,
+    "speedup_x": 0.94
+  }
+}

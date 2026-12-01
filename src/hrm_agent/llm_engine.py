@@ -10,8 +10,13 @@ Enforces:
 """
 
 import hashlib
+import inspect
 import json
 import os
+import shutil
+import socket
+import subprocess
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -20,6 +25,12 @@ from pathlib import Path
 from typing import Any
 
 from hrm_agent.schemas import LLMTelemetry
+from hrm_agent.system_opt import (
+    _executable_works,
+    detect_system_profile,
+    parse_cpu_mask,
+    recommend_runtime_config,
+)
 
 
 class LLMEngine(ABC):
@@ -45,13 +56,17 @@ class LlamaCppEngine(LLMEngine):
     def __init__(
         self,
         model_path: str,
-        n_ctx: int = 2048,
+        n_ctx: int | None = None,
         type_k: str = "q8_0",
         type_v: str = "q8_0",
         n_threads: int | None = None,
+        n_threads_batch: int | None = None,
+        n_batch: int | None = None,
+        flash_attn: bool | None = None,
         lora_path: str | None = None,
         lora_base: str | None = None,
         p_core_mask: str | None = None,
+        n_gpu_layers: int | None = None,
     ):
         try:
             import llama_cpp
@@ -62,52 +77,68 @@ class LlamaCppEngine(LLMEngine):
 
         self.llama_cpp = llama_cpp
         self.model_path = model_path
-        self.n_ctx = n_ctx
         self.type_k = type_k
         self.type_v = type_v
         self.lora_path = lora_path
         self.p_core_mask = p_core_mask
 
-        # Determine thread count based on physical P-cores
-        if n_threads is None:
-            total_cpus = os.cpu_count() or 4
-            self.n_threads = max(1, min(8, total_cpus // 2))
-        else:
-            self.n_threads = n_threads
+        rec = recommend_runtime_config(detect_system_profile())
+        self.n_ctx = n_ctx if n_ctx is not None else int(rec["n_ctx"])
+        self.n_threads = n_threads if n_threads is not None else int(rec["n_threads"])
+        self.n_threads_batch = n_threads_batch if n_threads_batch is not None else int(rec["n_threads_batch"])
+        self.n_batch = n_batch if n_batch is not None else int(rec["n_batch"])
+        self.flash_attn = rec["flash_attn"] if flash_attn is None else flash_attn
+        self.n_gpu_layers = n_gpu_layers if n_gpu_layers is not None else int(rec["n_gpu_layers"])
+        # llama.cpp only supports a quantized V cache together with flash attention.
+        if type_v.lower() != "f16":
+            self.flash_attn = True
 
         # Apply CPU affinity if requested
         if self.p_core_mask and hasattr(os, "sched_setaffinity"):
             try:
-                cores = [int(c.strip()) for c in self.p_core_mask.replace("-", ",").split(",") if c.strip().isdigit()]
+                cores = parse_cpu_mask(self.p_core_mask)
                 if cores:
-                    os.sched_setaffinity(0, set(cores))
+                    os.sched_setaffinity(0, cores)
             except Exception:
                 pass
 
-        # Map type_k and type_v strings to llama_cpp constants
-        # In llama.cpp: 1 = q4_0, 8 = q8_0, 0 = f16, 2 = q4_1, etc.
-        # type_k="q8_0" corresponds to GGML_TYPE_Q8_0 (8)
+        # ggml_type ids: F32=0, F16=1, Q4_0=2, Q4_1=3, Q5_0=6, Q5_1=7, Q8_0=8.
+        # (F16 is 1, not 0: id 0 is F32 and would silently double KV-cache memory.)
         kv_cache_type_map = {
-            "f16": 0,
+            "f32": 0,
+            "f16": 1,
+            "q4_0": 2,
+            "q4_1": 3,
+            "q5_0": 6,
+            "q5_1": 7,
             "q8_0": 8,
-            "q4_0": 2,  # Strictly avoid per spec, but map if passed
         }
         tk = kv_cache_type_map.get(type_k.lower(), 8)
         tv = kv_cache_type_map.get(type_v.lower(), 8)
 
-        # Initialize Llama model
         llama_kwargs: dict[str, Any] = {
             "model_path": model_path,
-            "n_ctx": n_ctx,
+            "n_ctx": self.n_ctx,
             "n_threads": self.n_threads,
-            "n_batch": 512,
+            "n_batch": self.n_batch,
+            "use_mmap": True,
+            "n_gpu_layers": self.n_gpu_layers,
             "verbose": False,
         }
 
-        # llama-cpp-python accepts type_k and type_v
-        if hasattr(llama_cpp, "LLAMA_FTYPE_MOSTLY_Q8_0"):
-            llama_kwargs["type_k"] = tk
-            llama_kwargs["type_v"] = tv
+        try:
+            sig_params = inspect.signature(llama_cpp.Llama.__init__).parameters
+            if "n_threads_batch" in sig_params:
+                llama_kwargs["n_threads_batch"] = self.n_threads_batch
+            if "flash_attn" in sig_params:
+                llama_kwargs["flash_attn"] = self.flash_attn
+            if "type_k" in sig_params and hasattr(llama_cpp, "LLAMA_FTYPE_MOSTLY_Q8_0"):
+                llama_kwargs["type_k"] = tk
+                llama_kwargs["type_v"] = tv
+        except Exception:
+            if hasattr(llama_cpp, "LLAMA_FTYPE_MOSTLY_Q8_0"):
+                llama_kwargs["type_k"] = tk
+                llama_kwargs["type_v"] = tv
 
         if lora_path and os.path.exists(lora_path):
             llama_kwargs["lora_path"] = lora_path
@@ -192,8 +223,45 @@ class LlamaCppEngine(LLMEngine):
 class LlamaServerEngine(LLMEngine):
     """HTTP client targeting local llama-server process (e.g. localhost:8080)."""
 
-    def __init__(self, endpoint_url: str = "http://127.0.0.1:8080"):
+    def __init__(self, endpoint_url: str = "http://127.0.0.1:8080", timeout: float = 120.0):
         self.endpoint_url = endpoint_url.rstrip("/")
+        self.timeout = timeout
+
+    def check_health(self) -> dict[str, Any]:
+        """Query /health on the running llama-server."""
+        req = urllib.request.Request(f"{self.endpoint_url}/health")
+        with urllib.request.urlopen(req, timeout=5.0) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+
+    def _build_telemetry(self, data: dict[str, Any], prompt_len: int, text: str, total_ms: float) -> LLMTelemetry:
+        timings = data.get("timings") or {}
+        usage = data.get("usage") or {}
+        prompt_tokens = int(
+            timings.get("prompt_n")
+            or data.get("tokens_evaluated")
+            or usage.get("prompt_tokens")
+            or max(1, prompt_len // 4)
+        )
+        completion_tokens = int(
+            timings.get("predicted_n")
+            or data.get("tokens_predicted")
+            or usage.get("completion_tokens")
+            or max(0, len(text) // 4)
+        )
+        prefill_ms = float(timings.get("prompt_ms") or (total_ms * 0.15))
+        decode_ms = float(timings.get("predicted_ms") or max(1.0, total_ms * 0.85))
+        tok_s = float(
+            timings.get("predicted_per_second")
+            or (completion_tokens / (decode_ms / 1000.0) if decode_ms > 0 else 0.0)
+        )
+        return LLMTelemetry(
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            prefill_ms=round(prefill_ms, 2),
+            decode_ms=round(decode_ms, 2),
+            tokens_per_second=round(tok_s, 2),
+            total_latency_ms=round(total_ms, 2),
+        )
 
     def generate(
         self,
@@ -208,12 +276,13 @@ class LlamaServerEngine(LLMEngine):
         if grammar_path and os.path.exists(grammar_path):
             grammar_text = Path(grammar_path).read_text(encoding="utf-8")
 
-        payload = {
+        payload: dict[str, Any] = {
             "prompt": prompt,
             "n_predict": max_tokens,
             "temperature": temperature,
             "top_p": top_p,
             "stop": stop or [],
+            "cache_prompt": True,
         }
         if grammar_text:
             payload["grammar"] = grammar_text
@@ -226,26 +295,216 @@ class LlamaServerEngine(LLMEngine):
 
         start = time.perf_counter()
         try:
-            with urllib.request.urlopen(req, timeout=120) as resp:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
         except Exception as e:
-            raise RuntimeError(f"llama-server request to {self.endpoint_url} failed: {e}")
+            raise RuntimeError(f"llama-server request to {self.endpoint_url} failed: {e}") from e
         end = time.perf_counter()
 
         text = data.get("content", "")
-        tokens_eval = data.get("tokens_evaluated", len(prompt) // 4)
-        tokens_gen = data.get("tokens_predicted", len(text) // 4)
         total_ms = (end - start) * 1000.0
+        return text, self._build_telemetry(data, len(prompt), text, total_ms)
 
-        telemetry = LLMTelemetry(
-            prompt_tokens=tokens_eval,
-            completion_tokens=tokens_gen,
-            prefill_ms=round(total_ms * 0.15, 2),
-            decode_ms=round(total_ms * 0.85, 2),
-            tokens_per_second=round(tokens_gen / (total_ms / 1000.0), 2) if total_ms > 0 else 0.0,
-            total_latency_ms=round(total_ms, 2),
+    def chat_generate(
+        self,
+        messages: list[dict[str, str]],
+        max_tokens: int = 512,
+        temperature: float = 0.2,
+        top_p: float = 0.95,
+        stop: list[str] | None = None,
+    ) -> tuple[str, LLMTelemetry]:
+        """Call OpenAI-compatible /v1/chat/completions on llama-server."""
+        payload: dict[str, Any] = {
+            "messages": messages,
+            "max_tokens": max_tokens,
+            "temperature": temperature,
+            "top_p": top_p,
+        }
+        if stop:
+            payload["stop"] = stop
+
+        req = urllib.request.Request(
+            f"{self.endpoint_url}/v1/chat/completions",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
         )
-        return text, telemetry
+        start = time.perf_counter()
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except Exception as e:
+            raise RuntimeError(f"llama-server chat request to {self.endpoint_url} failed: {e}") from e
+        end = time.perf_counter()
+
+        choices = data.get("choices") or []
+        text = choices[0]["message"].get("content", "") if choices else ""
+        total_ms = (end - start) * 1000.0
+        prompt_chars = sum(len(m.get("content", "")) for m in messages)
+        return text, self._build_telemetry(data, prompt_chars, text, total_ms)
+
+
+def _find_free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+class ManagedLlamaServer:
+    """Context manager launching an optimized local llama-server subprocess."""
+
+    def __init__(
+        self,
+        model_path: str,
+        lora_path: str | None = None,
+        lora_scale: float = 1.0,
+        n_ctx: int | None = None,
+        n_threads: int | None = None,
+        n_threads_batch: int | None = None,
+        n_batch: int | None = None,
+        n_ubatch: int | None = None,
+        flash_attn: bool | None = None,
+        type_k: str | None = None,
+        type_v: str | None = None,
+        cache_reuse: int | None = None,
+        taskset_cores: str | None = None,
+        n_gpu_layers: int | None = None,
+        startup_timeout_sec: float | None = None,
+        request_timeout_sec: float | None = None,
+    ):
+        prof = detect_system_profile()
+        rec = recommend_runtime_config(prof)
+        if not prof.llama_server_bin:
+            raise FileNotFoundError("llama-server binary not found on PATH or .tools/llama.cpp")
+        if not os.path.exists(model_path):
+            raise FileNotFoundError(f"GGUF model not found: {model_path}")
+
+        self.server_bin = prof.llama_server_bin
+        self.model_path = model_path
+        self.lora_path = lora_path
+        self.lora_scale = lora_scale
+        self.n_ctx = n_ctx if n_ctx is not None else int(rec["n_ctx"])
+        self.n_threads = n_threads if n_threads is not None else int(rec["n_threads"])
+        self.n_threads_batch = n_threads_batch if n_threads_batch is not None else int(rec["n_threads_batch"])
+        self.n_batch = n_batch if n_batch is not None else int(rec["n_batch"])
+        self.n_ubatch = n_ubatch if n_ubatch is not None else int(rec["n_ubatch"])
+        self.type_k = type_k or str(rec["type_k"])
+        self.type_v = type_v or str(rec["type_v"])
+        effective_fa = rec["flash_attn"] if flash_attn is None else flash_attn
+        if self.type_v.lower() != "f16":
+            effective_fa = True
+        self.flash_attn = bool(effective_fa)
+        self.cache_reuse = cache_reuse if cache_reuse is not None else int(rec["cache_reuse"])
+        self.n_gpu_layers = n_gpu_layers if n_gpu_layers is not None else int(rec["n_gpu_layers"])
+        self.taskset_cores = taskset_cores if taskset_cores is not None else rec.get("llm_taskset")
+        # Edge devices load models from slow flash and decode slowly: give them far more headroom.
+        edge = rec["tier"] == "edge"
+        self.startup_timeout_sec = startup_timeout_sec if startup_timeout_sec is not None else (180.0 if edge else 45.0)
+        self.request_timeout_sec = request_timeout_sec if request_timeout_sec is not None else (600.0 if edge else 120.0)
+        self.port = _find_free_port()
+        self.proc: subprocess.Popen[bytes] | None = None
+        self.engine: LlamaServerEngine | None = None
+
+    def __enter__(self) -> LlamaServerEngine:
+        cmd: list[str] = [
+            self.server_bin,
+            "-m",
+            self.model_path,
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(self.port),
+            "-c",
+            str(self.n_ctx),
+            "-t",
+            str(self.n_threads),
+            "-tb",
+            str(self.n_threads_batch),
+            "-b",
+            str(self.n_batch),
+            "-ub",
+            str(self.n_ubatch),
+            "-fa",
+            "on" if self.flash_attn else "off",
+            "-ctk",
+            self.type_k,
+            "-ctv",
+            self.type_v,
+        ]
+        if self.cache_reuse > 0:
+            cmd.extend(["--cache-reuse", str(self.cache_reuse)])
+        if self.n_gpu_layers != 0:
+            cmd.extend(["-ngl", "999" if self.n_gpu_layers < 0 else str(self.n_gpu_layers)])
+        if self.lora_path and os.path.exists(self.lora_path):
+            if self.lora_scale != 1.0:
+                cmd.extend(["--lora-scaled", f"{self.lora_path}:{self.lora_scale}"])
+            else:
+                cmd.extend(["--lora", self.lora_path])
+
+        preexec_affinity = None
+        if self.taskset_cores and os.name == "posix":
+            if _executable_works("taskset", ["--version"]):
+                cmd = ["taskset", "-c", self.taskset_cores] + cmd
+            elif hasattr(os, "sched_setaffinity"):
+                cores = parse_cpu_mask(self.taskset_cores)
+                if cores:
+                    def _pin_cores(cset: set[int] = cores) -> None:
+                        try:
+                            os.sched_setaffinity(0, cset)
+                        except Exception:
+                            pass
+
+                    preexec_affinity = _pin_cores
+
+        # Log to a temp file, not a PIPE: nobody drains the pipe, so a chatty server would block once it fills.
+        self._log = tempfile.TemporaryFile()
+        self.proc = subprocess.Popen(
+            cmd,
+            stdout=subprocess.DEVNULL,
+            stderr=self._log,
+            **({"preexec_fn": preexec_affinity} if preexec_affinity else {}),
+        )
+        engine = LlamaServerEngine(
+            endpoint_url=f"http://127.0.0.1:{self.port}",
+            timeout=self.request_timeout_sec,
+        )
+
+        deadline = time.perf_counter() + self.startup_timeout_sec
+        while time.perf_counter() < deadline:
+            if self.proc.poll() is not None:
+                raise RuntimeError(f"llama-server exited early ({self.proc.returncode}): {self._read_log_tail()}")
+            try:
+                health = engine.check_health()
+                if health.get("status") == "ok":
+                    self.engine = engine
+                    return engine
+            except Exception:
+                pass
+            time.sleep(0.15)
+
+        self.__exit__(None, None, None)
+        raise TimeoutError(f"llama-server did not become healthy within {self.startup_timeout_sec}s")
+
+    def _read_log_tail(self, limit: int = 1000) -> str:
+        try:
+            self._log.seek(0)
+            return self._log.read().decode("utf-8", errors="replace")[-limit:]
+        except Exception:
+            return ""
+
+    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
+        if self.proc is not None:
+            if self.proc.poll() is None:
+                self.proc.terminate()
+                try:
+                    self.proc.wait(timeout=5.0)
+                except subprocess.TimeoutExpired:
+                    self.proc.kill()
+                    self.proc.wait(timeout=2.0)
+            try:
+                self._log.close()
+            except Exception:
+                pass
+            self.proc = None
 
 
 class MockLLMEngine(LLMEngine):
